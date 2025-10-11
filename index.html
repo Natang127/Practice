@@ -2,46 +2,259 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Communist Page</title>
+  <title>Organize</title>
   <style>
     body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-image: url("pueblo.jpg");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      color: black;
       margin: 0;
-      background-color: #d00000;
-      color: #fdd835;
-      font-family: monospace;
-      text-align: center;
+      height: 100vh;
       display: flex;
       flex-direction: column;
-      justify-content: center;
       align-items: center;
-      height: 100vh;
+      justify-content: center;
+      position: relative;
+      text-align: center;
+      opacity: 0;
+      animation: fadeInBackground 2s ease forwards;
     }
+
+    /* Triple-backed ACP Logo */
+    .logo-left-wrapper {
+      position: absolute;
+      top: 25px;
+      left: 25px;
+      z-index: 10;
+    }
+
+    .logo-container {
+      position: relative;
+      display: inline-block;
+    }
+
+    .logo-black {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 178px;
+      height: auto;
+      padding: 18px;
+      background-color: black;
+      transform: translate(-50%, -50%);
+      z-index: 1;
+    }
+
+    .logo-red {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 174px;
+      height: auto;
+      padding: 12px;
+      background-color: red;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+    }
+
+    .logo-white {
+      position: relative;
+      display: inline-block;
+      padding: 12px;
+      background-color: white;
+      z-index: 3;
+    }
+
+    .logo-white img {
+      width: 150px;
+      height: auto;
+      display: block;
+    }
+
+    /* Discord section */
+    .discord-section {
+      position: absolute;
+      top: 25px;
+      right: 25px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+    }
+
+    .discord-text-wrapper {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 5px;
+      opacity: 0;
+      animation: fadeIn 2s ease forwards;
+      animation-delay: 0.5s;
+    }
+
+    .discord-text-wrapper::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: calc(100% + 12px);
+      height: calc(100% + 12px);
+      background-color: black;
+      transform: translate(-50%, -50%);
+      z-index: -1;
+    }
+
+    .discord-text {
+      font-size: 1em;
+      color: black;
+      background-color: white;
+      padding: 5px 10px;
+      border-radius: 0;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+
+    .discord-button {
+      opacity: 0;
+      animation: fadeIn 2s ease forwards;
+      animation-delay: 0.5s;
+    }
+
+    .discord-button img {
+      width: 120px;
+      cursor: pointer;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .discord-button img:hover {
+      transform: scale(1.05);
+      opacity: 0.9;
+    }
+
+    /* Main content */
+    .main-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .main-content img {
+      width: 700px;
+      height: auto;
+      margin-bottom: 20px;
+      border: 5px solid white;
+      box-shadow: 0 0 15px rgba(0,0,0,0.3);
+      opacity: 0;
+      animation: fadeIn 2s ease forwards;
+      animation-delay: 0.8s;
+    }
+
+    .title-wrapper {
+      position: relative;
+      display: inline-block;
+      opacity: 0;
+      animation: fadeIn 2s ease forwards;
+      animation-delay: 1.5s;
+    }
+
+    .title-wrapper::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: calc(100% + 24px);
+      height: calc(100% + 24px);
+      background-color: black;
+      transform: translate(-50%, -50%);
+      z-index: -1;
+    }
+
     h1 {
-      font-size: 3em;
-      text-transform: uppercase;
-      margin: 0.2em;
+      color: black;
+      background-color: white;
+      display: inline-block;
+      padding: 20px 40px;
+      border-radius: 0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+      margin: 0;
     }
-    p {
-      font-size: 1.2em;
-      max-width: 600px;
+
+    .mission-button {
+      display: inline-block;
+      margin-top: 30px;
+      padding: 15px 30px;
+      background-color: black;
+      color: white;
+      font-weight: bold;
+      font-size: 1em;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.2s ease;
+      opacity: 0;
+      animation: fadeIn 2s ease forwards;
+      animation-delay: 1.5s;
     }
-    .star {
-      font-size: 5em;
-      margin-bottom: 0.3em;
+
+    .mission-button:hover {
+      background-color: #222;
+      transform: scale(1.05);
     }
-    footer {
+
+    .footer-text {
       position: absolute;
       bottom: 10px;
-      font-size: 0.9em;
-      opacity: 0.8;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.75em;
+      color: gray;
+      opacity: 0.7;
+    }
+
+    @keyframes fadeIn {
+      0% { opacity: 0; transform: translateY(20px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeInBackground {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
     }
   </style>
 </head>
 <body>
-  <div class="star">★</div>
-  <h1>Workers of the World, Unite!</h1>
-  <p>You have nothing to lose but your chains.</p>
-  <footer>© 2025 The Collective</footer>
+
+  <div class="logo-left-wrapper">
+    <div class="logo-container">
+      <div class="logo-black"></div>
+      <div class="logo-red"></div>
+      <div class="logo-white">
+        <img src="ACP.png" alt="ACP Logo">
+      </div>
+    </div>
+  </div>
+
+  <div class="discord-section">
+    <div class="discord-text-wrapper">
+      <div class="discord-text">Get Organized:</div>
+    </div>
+    <a href="https://discord.gg/3wnU8xNbsR" target="_blank" rel="noopener noreferrer" class="discord-button">
+      <img src="disc.png" alt="Discord Invite">
+    </a>
+  </div>
+
+  <div class="main-content">
+    <img src="strongwoman2.png" alt="Strong Woman">
+    <div class="title-wrapper">
+      <h1>Let's Build a Stronger Community, Together!</h1>
+    </div>
+    <a href="mission.html" class="mission-button">Read Our Mission Statement</a>
+  </div>
+
+  <p class="footer-text">Hosted without corporate nonsense.</p>
+
 </body>
 </html>

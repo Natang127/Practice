@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Our Mission</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      text-align: center;
+      background-image: url("SteelMillWrk.jpg");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      color: black;
+      margin: 0;
+      padding: 50px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ===== DOUBLE-BACKED HEADING ===== */
+    .title-container {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 60px;
+    }
+
+    .title-layer {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 0;
+      box-sizing: border-box;
+    }
+
+    .title-layer.black {
+      background-color: black;
+      width: calc(100% + 20px);
+      height: calc(100% + 20px);
+      z-index: 1;
+    }
+
+    .title-layer.red {
+      background-color: red;
+      width: calc(100% + 10px);
+      height: calc(100% + 10px);
+      z-index: 2;
+    }
+
+    h1 {
+      position: relative;
+      background-color: white;
+      padding: 20px 40px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      border-radius: 0;
+      display: inline-block;
+      z-index: 3;
+      margin: 0;
+    }
+
+    /* ===== TRIPLE-BACKED MISSION BOX ===== */
+    .triple-backed-container {
+      position: relative;
+      display: inline-block;
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .backing-layer {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 0;
+      box-sizing: border-box;
+    }
+
+    .backing-layer.black {
+      background-color: black;
+      width: calc(100% + 40px);
+      height: calc(100% + 40px);
+      z-index: 1;
+    }
+
+    .backing-layer.red {
+      background-color: red;
+      width: calc(100% + 20px);
+      height: calc(100% + 20px);
+      z-index: 2;
+    }
+
+    .white-bg {
+      position: relative;
+      background-color: white;
+      padding: 40px 30px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      z-index: 3;
+      width: 800px;
+      max-width: 90vw;
+    }
+
+    .mission-text {
+      font-size: 1.2em;
+      line-height: 1.6em;
+      text-align: center;
+      margin: 0 0 20px 0;
+    }
+
+    .back-button {
+      display: inline-block;
+      margin-top: 30px;
+      padding: 15px 30px;
+      background-color: black;
+      color: white;
+      text-decoration: none;
+      font-size: 1em;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .back-button:hover {
+      background-color: #222;
+      transform: scale(1.05);
+    }
+
+    /* Mobile tweaks */
+    @media (max-width: 600px) {
+      h1 {
+        padding: 15px 25px;
+        font-size: 1.4em;
+      }
+      .white-bg {
+        padding: 25px 20px;
+      }
+      .mission-text {
+        font-size: 1em;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- === DOUBLE-BACKED TITLE === -->
+  <div class="title-container">
+    <div class="title-layer black"></div>
+    <div class="title-layer red"></div>
+    <h1>Our Mission Statement</h1>
+  </div>
+
+  <!-- === TRIPLE-BACKED CONTENT BOX === -->
+  <div class="triple-backed-container">
+    <div class="backing-layer black"></div>
+    <div class="backing-layer red"></div>
+
+    <div class="white-bg">
+      <p class="mission-text">
+        We strive to build a stronger community by connecting people, sharing knowledge, and supporting one another in meaningful ways. Our mission is to create a safe, welcoming space where everyone can grow together and make a positive impact.
+      </p>
+      <p class="mission-text">
+        We focus on collaboration, transparency, and empowering individuals to take initiative in projects that benefit the wider community.
+      </p>
+    </div>
+  </div>
+
+  <a href="index.html" class="back-button">Back to Home</a>
+
+</body>
+</html>
