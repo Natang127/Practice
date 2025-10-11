@@ -1,0 +1,63 @@
+<div class="nav-controls">
+  <a href="contact.html" class="arrow left">&#10094;</a>
+  <div class="dots">
+    <span class="dot active"></span>
+    <a href="mission.html"><span class="dot"></span></a>
+    <a href="contact.html"><span class="dot"></span></a>
+  </div>
+  <a href="mission.html" class="arrow right">&#10095;</a>
+</div>
+
+<script>
+document.body.classList.add('slide-in');
+</script>
+
+<style>
+.nav-controls {
+  position: fixed;
+  bottom: 25px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.arrow {
+  color: white;
+  text-decoration: none;
+  font-size: 2em;
+  background: rgba(0,0,0,0.4);
+  padding: 5px 15px;
+  border-radius: 50%;
+  transition: background 0.3s;
+}
+.arrow:hover { background: rgba(0,0,0,0.7); }
+
+.dots {
+  display: flex;
+  gap: 10px;
+}
+
+.dot {
+  height: 12px;
+  width: 12px;
+  background-color: rgba(255,255,255,0.6);
+  border-radius: 50%;
+  display: inline-block;
+  transition: background-color 0.3s;
+}
+
+.dot.active, .dot:hover { background-color: white; }
+
+/* Slide animation */
+body {
+  opacity: 0;
+  transform: translateX(-30px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+body.slide-in {
+  opacity: 1;
+  transform: translateX(0);
+}
+</style>

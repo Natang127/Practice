@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Contact Us</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #fff;
+      color: black;
+      margin: 0;
+      padding: 40px;
+      text-align: center;
+      opacity: 0;
+      transform: translateX(30px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    body.slide-in {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    h1 { margin-bottom: 20px; }
+    form { max-width: 400px; margin: 0 auto; }
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    button {
+      padding: 10px 20px;
+      background-color: black;
+      color: white;
+      border: none;
+      cursor: pointer;
+      border-radius: 5px;
+    }
+    button:hover { background-color: #222; }
+
+    /* Nav same as before */
+    .nav-controls {
+      position: fixed;
+      bottom: 25px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .arrow {
+      color: black;
+      text-decoration: none;
+      font-size: 2em;
+      background: rgba(255,255,255,0.8);
+      padding: 5px 15px;
+      border-radius: 50%;
+      transition: background 0.3s;
+    }
+    .arrow:hover { background: white; }
+
+    .dots {
+      display: flex;
+      gap: 10px;
+    }
+    .dot {
+      height: 12px;
+      width: 12px;
+      background-color: rgba(0,0,0,0.4);
+      border-radius: 50%;
+      display: inline-block;
+      transition: background-color 0.3s;
+    }
+    .dot.active, .dot:hover { background-color: black; }
+  </style>
+</head>
+<body>
+  <h1>Contact Us</h1>
+  <form action="#" method="post">
+    <input type="text" name="name" placeholder="Your Name" required>
+    <input type="email" name="email" placeholder="Your Email" required>
+    <textarea name="message" rows="5" placeholder="Your Message"></textarea>
+    <button type="submit">Send</button>
+  </form>
+
+  <div class="nav-controls">
+    <a href="mission.html" class="arrow left">&#10094;</a>
+    <div class="dots">
+      <a href="index.html"><span class="dot"></span></a>
+      <a href="mission.html"><span class="dot"></span></a>
+      <span class="dot active"></span>
+    </div>
+    <a href="index.html" class="arrow right">&#10095;</a>
+  </div>
+
+  <script>document.body.classList.add('slide-in');</script>
+</body>
+</html>
