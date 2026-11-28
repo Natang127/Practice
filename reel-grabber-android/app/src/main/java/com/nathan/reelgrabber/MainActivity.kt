@@ -16,7 +16,7 @@ import java.io.File
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
-    private val linkRe = Regex("https?://(?:www\\.)?instagram\\.com/(?:reels?|p|tv)/([A-Za-z0-9_-]+)")
+    private val linkRe = Regex("https?://[^\\s]+")
     private lateinit var input: EditText
     private lateinit var log: TextView
     private lateinit var go: Button
@@ -36,9 +36,10 @@ class MainActivity : AppCompatActivity() {
     private fun say(s: String) = runOnUiThread { log.append(s + "\n") }
 
     private fun start(text: String) {
-        val links = linkRe.findAll(text).map { it.groupValues[1] to "https://www.instagram.com/reel/${it.groupValues[1]}/" }
-            .distinctBy { it.first }.toList()
-        if (links.isEmpty()) { say("No Instagram links found."); return }
+        val links = linkRe.findAll(text).map { it.value.trimEnd(',', ')', '.') }
+            .flatMap { u -> u.split(Regex("(?<=.)(?=https?://)")).asSequence() }
+            .distinct().map { u -> (u.hashCode().toUInt().toString(16)) to u }.toList()
+        if (links.isEmpty()) { say("No links found."); return }
         go.isEnabled = false
         thread {
             try {
