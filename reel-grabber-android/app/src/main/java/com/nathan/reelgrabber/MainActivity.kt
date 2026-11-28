@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity() {
             YoutubeDL.getInstance().execute(req) { p, _, _ -> if (p >= 0) say("  ${p.toInt()}%") }
             tmp.listFiles()?.forEach { f ->
                 val mime = if (f.extension == "mp4") "video/mp4" else "text/plain"
-                val name = if (f.extension == "description") "$id.txt" else f.name
+                val name = if (f.extension == "description") f.nameWithoutExtension + ".txt" else f.name
                 save(f, name, mime)
             }
             say("Saved $id")
