@@ -14,6 +14,9 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
 import kotlin.concurrent.thread
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : AppCompatActivity() {
     private val linkRe = Regex("https?://[^\\s]+")
@@ -49,8 +52,14 @@ class MainActivity : AppCompatActivity() {
                     FFmpeg.getInstance().init(applicationContext)
                     ready = true
                 }
-                for ((id, url) in links) grab(id, url)
-                say("Done. Files are in Downloads/ReelGrabber")
+                val t0 = System.currentTimeMillis()
+                val ok = AtomicInteger(0)
+                val pool = Executors.newFixedThreadPool(minOf(6, links.size))
+                for ((id, url) in links) pool.execute { if (grab(id, url)) ok.incrementAndGet() }
+                pool.shutdown()
+                pool.awaitTermination(1, TimeUnit.HOURS)
+                val secs = (System.currentTimeMillis() - t0) / 1000
+                say("Done: ${ok.get()}/${links.size} in ${secs}s. Files are in Downloads/ReelGrabber")
             } catch (e: Throwable) {
                 say("Error: " + e.message)
             } finally {
@@ -59,7 +68,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun grab(id: String, url: String) {
+    private fun grab(id: String, url: String): Boolean {
         say("Downloading $id ...")
         val tmp = File(getExternalFilesDir(null), "tmp/$id").apply { deleteRecursively(); mkdirs() }
         try {
@@ -68,15 +77,19 @@ class MainActivity : AppCompatActivity() {
             req.addOption("-f", "b[ext=mp4]/b")
             req.addOption("--write-description")
             req.addOption("--no-playlist")
-            YoutubeDL.getInstance().execute(req) { p, _, _ -> if (p >= 0) say("  ${p.toInt()}%") }
+            req.addOption("--concurrent-fragments", "4")
+            req.addOption("--no-mtime")
+            YoutubeDL.getInstance().execute(req, id) { _, _, _ -> }
             tmp.listFiles()?.forEach { f ->
                 val mime = if (f.extension == "mp4") "video/mp4" else "text/plain"
                 val name = if (f.extension == "description") f.nameWithoutExtension + ".txt" else f.name
                 save(f, name, mime)
             }
             say("Saved $id")
+            return true
         } catch (e: Throwable) {
             say("Failed $id: " + e.message)
+            return false
         } finally { tmp.deleteRecursively() }
     }
 
