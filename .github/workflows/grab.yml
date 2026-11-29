@@ -1,0 +1,19 @@
+name: Grab video
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: 'Video link', required: true }
+      tag: { description: 'Release tag', required: true }
+permissions:
+  contents: write
+jobs:
+  grab:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -U yt-dlp && sudo apt-get install -y ffmpeg >/dev/null
+      - run: |
+          mkdir out && cd out
+          yt-dlp -f "bv*+ba/b" --merge-output-format mp4 --write-description --write-info-json -o "video.%(ext)s" "${{ inputs.url }}"
+          ls -la
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "${{ inputs.tag }}" out/* -R ${{ github.repository }} --title "${{ inputs.tag }}" --notes "${{ inputs.url }}" --prerelease
