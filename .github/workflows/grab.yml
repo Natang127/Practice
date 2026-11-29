@@ -10,7 +10,9 @@ jobs:
   grab:
     runs-on: ubuntu-latest
     steps:
-      - run: pip install -U yt-dlp faster-whisper
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -U yt-dlp faster-whisper "av<14"
       - run: |
           mkdir out && cd out
           yt-dlp -f "bv*+ba/b" --merge-output-format mp4 --write-description --write-info-json -o "video.%(ext)s" "${{ inputs.url }}"
