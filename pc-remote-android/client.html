@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<title>PC Remote</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;color:#eee;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  #stage{position:absolute;inset:0 0 96px 0;overflow:hidden}
+  #scr{position:absolute;left:0;top:0;transform-origin:0 0;display:block}
+  #bar{position:absolute;left:0;right:0;bottom:0;height:96px;background:#16181d;display:flex;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box}
+  .row{display:flex;gap:4px;flex:1}
+  button{flex:1;border:0;border-radius:8px;background:#2a2e38;color:#eee;font-size:13px;padding:0}
+  button.on{background:#3b82f6}
+  #login{position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:9}
+  #login input{font-size:18px;padding:10px;border-radius:8px;border:0;width:70%}
+  #login button{flex:none;width:70%;padding:12px;font-size:16px;background:#3b82f6}
+  #kb{position:fixed;left:-100px;top:0;width:10px;opacity:0}
+  #msg{position:absolute;top:6px;left:6px;font-size:12px;background:#0008;padding:2px 6px;border-radius:6px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="login">
+  <div style="font-size:22px">PC Remote</div>
+  <input id="pw" type="password" placeholder="Password" autocomplete="off">
+  <button id="go">Connect</button>
+</div>
+<div id="stage"><img id="scr" draggable="false"><div id="msg"></div></div>
+<input id="kb" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+<div id="bar">
+  <div class="row" id="modes">
+    <button data-m="click" class="on">Click</button>
+    <button data-m="drag">Drag</button>
+    <button data-m="scroll">Scroll</button>
+    <button data-m="pan">Pan</button>
+    <button id="fit">Fit</button>
+    <button id="qual">Med</button>
+  </div>
+  <div class="row">
+    <button id="kbbtn">⌨</button>
+    <button data-k="escape">Esc</button>
+    <button data-k="enter">Enter</button>
+    <button data-k="tab">Tab</button>
+    <button data-k="backspace">⌫</button>
+    <button data-h="alt,tab">Alt+Tab</button>
+    <button data-h="ctrl,shift,escape">TaskMgr</button>
+    <button data-h="win">Win</button>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let KEY=localStorage.getItem('pckey')||'';
+let mode='click', scale=1, tx=0, ty=0, W=0, H=0;
+const Q={Low:[700,35],Med:[1100,55],High:[1800,75]};
+let qn='Med';
+const stage=$('stage'), scr=$('scr'), msg=$('msg');
+
+function say(t){msg.textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>msg.textContent='',1500)}
+function api(body){return fetch('/input?k='+encodeURIComponent(KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>say('send failed'))}
+
+// ---- login
+async function tryLogin(k){
+  const r=await fetch('/frame?w=200&k='+encodeURIComponent(k));
+  if(!r.ok) return false;
+  KEY=k; localStorage.setItem('pckey',k); $('login').style.display='none'; loop(); return true;
+}
+$('go').onclick=async()=>{if(!await tryLogin($('pw').value)) $('pw').value='',$('pw').placeholder='Wrong password'};
+if(KEY) tryLogin(KEY);
+
+// ---- frame loop
+let lastUrl=null;
+async function loop(){
+  const [w,q]=Q[qn];
+  try{
+    const r=await fetch(`/frame?k=${encodeURIComponent(KEY)}&w=${w}&q=${q}&t=${Date.now()}`);
+    if(r.status==401){$('login').style.display='flex';return}
+    const b=await r.blob(), u=URL.createObjectURL(b);
+    scr.onload=()=>{ if(!W){W=scr.naturalWidth;H=scr.naturalHeight;fit()} else {W=scr.naturalWidth;H=scr.naturalHeight}};
+    scr.src=u; if(lastUrl) URL.revokeObjectURL(lastUrl); lastUrl=u;
+  }catch(e){ await new Promise(r=>setTimeout(r,800)); }
+  setTimeout(loop,40);
+}
+
+function apply(){scr.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`}
+function fit(){
+  const sw=stage.clientWidth, sh=stage.clientHeight;
+  if(!W) return;
+  const nat=scr.naturalWidth; // rendered width = natural
+  scale=Math.min(sw/W, sh/H); tx=(sw-W*scale)/2; ty=(sh-H*scale)/2; apply();
+}
+$('fit').onclick=fit;
+addEventListener('resize',fit);
+
+// normalized screen coords from a touch
+function norm(t){
+  const r=scr.getBoundingClientRect();
+  return {x:Math.min(1,Math.max(0,(t.clientX-r.left)/r.width)), y:Math.min(1,Math.max(0,(t.clientY-r.top)/r.height))};
+}
+
+// ---- gestures
+let g=null, lastTap=0;
+stage.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  if(e.touches.length===2){
+    const a=e.touches[0],b=e.touches[1];
+    g={pinch:true,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),s:scale,cx:(a.clientX+b.clientX)/2,cy:(a.clientY+b.clientY)/2,tx,ty};
+    if(g.wasDown){api({type:'up',...g.last});}
+    return;
+  }
+  const t=e.touches[0];
+  g={sx:t.clientX,sy:t.clientY,x:t.clientX,y:t.clientY,moved:false,t0:Date.now(),tx,ty,down:false,last:norm(t)};
+  if(mode==='drag'){g.down=true;api({type:'down',...g.last});}
+  g.lp=setTimeout(()=>{ if(g&&!g.moved&&!g.pinch&&mode==='click'){g.long=true;navigator.vibrate&&navigator.vibrate(30);api({type:'click',button:'right',...g.last});say('right click')}},550);
+},{passive:false});
+
+stage.addEventListener('touchmove',e=>{
+  e.preventDefault(); if(!g) return;
+  if(e.touches.length===2&&g.pinch){
+    const a=e.touches[0],b=e.touches[1];
+    const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    const ns=Math.min(8,Math.max(0.2,g.s*d/g.d));
+    const cx=(a.clientX+b.clientX)/2, cy=(a.clientY+b.clientY)/2;
+    const r=stage.getBoundingClientRect();
+    // zoom around the pinch center, and follow the fingers
+    const px=(g.cx-r.left-g.tx)/g.s, py=(g.cy-r.top-g.ty)/g.s;
+    scale=ns; tx=cx-r.left-px*ns; ty=cy-r.top-py*ns; apply(); return;
+  }
+  if(g.pinch) return;
+  const t=e.touches[0];
+  const dx=t.clientX-g.x, dy=t.clientY-g.y;
+  if(Math.hypot(t.clientX-g.sx,t.clientY-g.sy)>8){g.moved=true;clearTimeout(g.lp)}
+  g.x=t.clientX; g.y=t.clientY; g.last=norm(t);
+  if(mode==='pan'){tx+=dx;ty+=dy;apply()}
+  else if(mode==='drag'){api({type:'move',...g.last})}
+  else if(mode==='scroll'){g.acc=(g.acc||0)+dy; if(Math.abs(g.acc)>12){api({type:'scroll',amount:Math.round(g.acc*4)});g.acc=0}}
+},{passive:false});
+
+stage.addEventListener('touchend',e=>{
+  e.preventDefault(); if(!g) return;
+  clearTimeout(g.lp);
+  if(g.pinch){ if(e.touches.length===0) g=null; return; }
+  if(mode==='drag'&&g.down){api({type:'up',...g.last})}
+  else if(mode==='click'&&!g.moved&&!g.long&&Date.now()-g.t0<500){
+    const now=Date.now();
+    if(now-lastTap<350){api({type:'click',clicks:2,...g.last});say('double click');lastTap=0}
+    else{api({type:'click',...g.last});lastTap=now}
+  }
+  g=null;
+},{passive:false});
+
+// ---- buttons
+document.querySelectorAll('#modes [data-m]').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.m; document.querySelectorAll('#modes [data-m]').forEach(x=>x.classList.toggle('on',x===b)); say(mode+' mode')});
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>api({type:'key',key:b.dataset.k}));
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>api({type:'hotkey',keys:b.dataset.h.split(',')}));
+$('qual').onclick=()=>{qn=qn==='Low'?'Med':qn==='Med'?'High':'Low';$('qual').textContent=qn;say('quality '+qn)};
+
+// ---- keyboard (type on phone -> PC)
+const kb=$('kb');
+$('kbbtn').onclick=()=>{kb.focus()};
+kb.addEventListener('input',e=>{
+  if(e.data) api({type:'text',text:e.data});
+  kb.value='';
+});
+kb.addEventListener('keydown',e=>{
+  const map={Enter:'enter',Backspace:'backspace',Tab:'tab',Escape:'escape',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
+  if(map[e.key]){api({type:'key',key:map[e.key]});e.preventDefault()}
+});
+</script>
+</body>
+</html>
