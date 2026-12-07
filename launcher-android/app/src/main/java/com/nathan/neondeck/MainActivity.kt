@@ -55,7 +55,8 @@ class MainActivity : AppCompatActivity() {
             val lvl = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
             val st = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-            battery = JSONObject().put("level", if (lvl >= 0) lvl * 100 / scale else -1)
+            val temp = i?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+            battery = JSONObject().put("level", if (lvl >= 0) lvl * 100 / scale else -1).put("temp", temp)
                 .put("charging", st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL)
             js("window.onBattery && onBattery($battery)")
         }
@@ -166,6 +167,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface fun battery(): String = battery.toString()
+        @JavascriptInterface fun uptime(): Long = android.os.SystemClock.elapsedRealtime()
 
         // sets the LOCK screen wallpaper to a frame the page just painted (base64 JPEG)
         @JavascriptInterface
