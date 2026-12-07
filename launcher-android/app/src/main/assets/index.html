@@ -373,6 +373,17 @@ body.hud-ghost .sect{display:none!important}
 <div id="toast"></div>
 
 <script>
+// on-screen error report: shows what broke on the real phone (tap to hide)
+window.__errs=[];
+function __showErr(s){ try{ if(__errs.length>6||__errs.includes(s)) return; __errs.push(s);
+  let b=document.getElementById('errBox'); if(!b){ b=document.createElement('div'); b.id='errBox';
+  b.style.cssText='position:fixed;left:10px;right:10px;bottom:90px;z-index:99;background:#1a0505ee;border:1px solid #FF5F57;color:#FF5F57;font:12px/1.4 monospace;padding:8px 10px;white-space:pre-wrap;word-break:break-all';
+  b.onclick=()=>b.remove(); (document.body||document.documentElement).appendChild(b); }
+  b.textContent='ERR // screenshot this for Claude, tap to hide\n'+__errs.join('\n'); }catch(e){} }
+window.addEventListener('error',e=>__showErr((e.message||'error')+' @'+(e.lineno||'?')+':'+(e.colno||'?')));
+window.addEventListener('unhandledrejection',e=>{ const r=e.reason; if(r===0||r==null) return; __showErr('promise: '+(r&&r.message||r)); });
+</script>
+<script>
 {
 const WALLMODE=(location.search.match(/wall=([a-z]+_[a-z]+)/)||[])[1]||null;
 if(WALLMODE){ const [t,w]=WALLMODE.split('_'); window.__fm={time:t,weather:w}; }
@@ -1121,11 +1132,10 @@ let went=false; const goOnce=()=>{ if(went) return; went=true; go(); };
 const go=()=>{
   if(WALLMODE){ document.body.classList.add('wallmode'); cfg.boot=false; cfg.glitch='off'; }
   // each step on its own: one failure must never freeze the home screen
-  const safe=(n,f)=>{ try{ f(); }catch(e){ window.__bootErr=(window.__bootErr||'')+n+': '+e.message+'  '; } };
+  const safe=(n,f)=>{ try{ f(); }catch(e){ __showErr(n+': '+e.message+' '+((e.stack||'').split('\n')[1]||'').trim()); } };
   safe('boot',boot); safe('cfg',applyCfg); safe('apps',loadApps); safe('bat',()=>onBattery(A.battery()));
   safe('clock',()=>{ tickClock(); setInterval(tickClock,1000); }); safe('deck',()=>{ deckTick(); setInterval(deckTick,1000); });
   safe('news',news); safe('intel',intel); safe('city',()=>city.start()); safe('mood',()=>moodCheck(true)); setTimeout(glitchLoop,3000);
-  if(window.__bootErr) setTimeout(()=>toast('BOOT // '+window.__bootErr.slice(0,90)),3600);
 };
 // wait for the bundled fonts so the canvas signs render in the right face
 (document.fonts&&document.fonts.load ? Promise.all(['700 20px Rajdhani','900 20px Orbitron','14px "Share Tech Mono"'].map(f=>document.fonts.load(f))).catch(()=>{}) : Promise.resolve()).then(goOnce);
