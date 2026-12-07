@@ -31,6 +31,7 @@ button,input{font:inherit;color:inherit;background:none;border:0;letter-spacing:
 <body>
 
 <style>
+html,body{background:#050409 url(img/fallback.jpg) center/cover no-repeat fixed}
 #city{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 body.wallmode #home,body.wallmode #rail,body.wallmode #boot,body.wallmode #db,body.wallmode .grime{display:none!important}
 .fx{position:fixed;inset:0;pointer-events:none;z-index:1;background:
@@ -556,25 +557,43 @@ const ADS=['SPONSORED // YOUR DATA IS SAFE WITH US','SPONSORED // UPGRADE YOUR E
 function news(){ const mixd=NEWS.slice().sort(()=>Math.random()-.5); mixd.splice(3,0,ADS[0]); mixd.splice(8,0,ADS[1]); mixd.push(ADS[2]); const s=mixd.join('  ◆  '); $('#news').textContent=s+'  ◆  '+s; }
 
 /* ---------- apps ---------- */
+// apps whose launcher label isn't what the user calls them
+const RENAME=[[/x\s*icon\s*changer/i,'Instagram']];
 function loadApps(){
-  try{ apps=JSON.parse(A.apps()).sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'})); }catch(e){ apps=[]; }
-  if(!pinned||!dock){
+  try{ apps=JSON.parse(A.apps()).filter(a=>a&&a.pkg).map(a=>{ let l=String(a.label||a.pkg); for(const [re,n] of RENAME) if(re.test(l)) l=n; return Object.assign(a,{label:l}); })
+    .sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'})); }catch(e){ apps=[]; __showErr('apps: '+e.message); }
+  if(!Array.isArray(dock)||!dock.length){
     const f=(...w)=>{const a=apps.find(a=>w.some(x=>a.label.toLowerCase()===x.toLowerCase()));return a?key(a):null};
     dock = [f('Phone'),f('Messages'),f('Chrome','Internet','Samsung Internet'),f('Camera')].filter(Boolean);
-    pinned = [f('Claude'),f('Pleco'),f('Spotify'),f('Instagram'),f('YouTube'),f('Roblox'),f('Settings')].filter(Boolean);
-    LS.set('dock',dock); LS.set('pinned',pinned);
+    LS.set('dock',dock);
   }
+  if(!Array.isArray(pinned)) pinned=[];
+  if(!LS.get('pinsManual',false)) pinned=autoPins();
   renderHome(); renderDb();
 }
+// quickhacks = most-used apps: phone usage stats if allowed, else launches from here, else common picks
+function autoPins(){
+  const n=cfg.cols*2, out=[], seen=new Set(dock);
+  const names=new Set(dock.map(byKey).filter(Boolean).map(a=>a.label.toLowerCase()));
+  const add=a=>{ if(!a) return; const k=key(a), nm=a.label.toLowerCase(); if(seen.has(k)||names.has(nm)||out.length>=n) return; seen.add(k); names.add(nm); out.push(k); };
+  try{ if(A.usageOk&&A.usageOk()) JSON.parse(A.topApps()).forEach(p=>add(apps.find(a=>a.pkg===p))); }catch(e){}
+  Object.entries(usage).sort((x,y)=>y[1]-x[1]).forEach(([k])=>add(byKey(k)));
+  ['Instagram','Snapchat','YouTube','Spotify','Discord','Claude','Roblox','Pleco','Messages','Settings'].forEach(l=>add(apps.find(a=>a.label.toLowerCase()===l.toLowerCase())));
+  return out;
+}
 window.onAppsChanged = loadApps;
+function tileHtml(a,i){ try{ return `<button class="tile" data-k="${esc(key(a))}" data-w="pin">${icoHtml(a)}<span class="n">[${String(i+1).padStart(2,'0')}]</span><span class="l">${esc(a.label)}</span></button>`; }catch(e){ __showErr('tile '+(a&&a.pkg)+': '+e.message); return ''; } }
 function renderHome(){
   const p=pinned.map(byKey).filter(Boolean);
-  $('#pins').innerHTML = p.length? p.map((a,i)=>`<button class="tile" data-k="${esc(key(a))}" data-w="pin">${icoHtml(a)}<span class="n">[${String(i+1).padStart(2,'0')}]</span><span class="l">${esc(a.label)}</span></button>`).join('')
-    : '<div class="empty">NO QUICKHACKS SLOTTED<br>SWIPE UP → HOLD AN APP → SLOT TO HOME</div>';
+  let ph = p.length? p.map(tileHtml).join('') : '<div class="empty">NO QUICKHACKS SLOTTED<br>SWIPE UP → HOLD AN APP → SLOT TO HOME</div>';
+  if(!LS.get('pinsManual',false) && A.usageOk && !A.usageOk())
+    ph += '<button class="tile" data-usage="1" style="grid-column:1/-1;min-height:40px;font:12px var(--mono);color:var(--y);letter-spacing:.12em">▸ LINK USAGE DATA // AUTO-SLOT MOST USED</button>';
+  $('#pins').innerHTML = ph;
   $('#pinCount').textContent='['+String(p.length).padStart(2,'0')+'/'+String(cfg.cols*3).padStart(2,'0')+']';
   const d=dock.map(byKey).filter(Boolean);
-  $('#dock').innerHTML = d.length? d.map(a=>`<button class="tile" data-k="${esc(key(a))}" data-w="dock">${icoHtml(a)}<span class="l dl">${esc(a.label)}</span></button>`).join('') : '<div class="k" style="padding:14px">HOLD AN APP → ADD TO DOCK</div>';
+  $('#dock').innerHTML = d.length? d.map(a=>{ try{ return `<button class="tile" data-k="${esc(key(a))}" data-w="dock">${icoHtml(a)}<span class="l dl">${esc(a.label)}</span></button>`; }catch(e){ return ''; } }).join('') : '<div class="k" style="padding:14px">HOLD AN APP → ADD TO DOCK</div>';
 }
+document.addEventListener('click',e=>{ if(e.target.closest('[data-usage]')){ toast('FIND CYBERPUNK OS → ALLOW USAGE ACCESS'); try{A.requestUsage()}catch(_){} } });
 function initials(s){return s.split(/[\s\-_.]+/).filter(Boolean).map(w=>w[0]).join('').toLowerCase()}
 let showHidden=false;
 function renderDb(){
@@ -637,8 +656,8 @@ function act(id,k){
   const a=byKey(k);
   const mv=(d)=>{const i=pinned.indexOf(k),j=i+d; if(j<0||j>=pinned.length)return; [pinned[i],pinned[j]]=[pinned[j],pinned[i]];};
   switch(id){
-    case 'pin': pinned.push(k); toast('SLOTTED // '+a.label.toUpperCase()); break;
-    case 'unpin': pinned=pinned.filter(x=>x!==k); break;
+    case 'pin': LS.set('pinsManual',true); pinned.push(k); toast('SLOTTED // '+a.label.toUpperCase()); break;
+    case 'unpin': LS.set('pinsManual',true); pinned=pinned.filter(x=>x!==k); break;
     case 'dock': dock.push(k); break;
     case 'undock': dock=dock.filter(x=>x!==k); break;
     case 'left': mv(-1); break; case 'right': mv(1); break;
@@ -747,12 +766,12 @@ window.closeSnow=()=>{ $('#snowView').style.display='none'; };
 const snowOpen=()=>$('#snowView').style.display==='block';
 window.goBack = () => { if(snowOpen()){ let w=null; try{ w=$('#snowView').contentWindow; }catch(e){} if(w&&w.goBack&&w.goBack()) return; closeSnow(); } else if(sheetOpen) closeSheet(); else if(dbOpen) closeDb(); };
 window.goHome = () => { closeSheet(); closeDb(); closeSnow(); };
-window.onResumeApp = () => { tickClock(); if(city) city.run(true); if(Date.now()-(LS.get('intel',{t:0}).t)>30*60000) intel(); };
+window.onResumeApp = () => { try{ if(!LS.get('pinsManual',false)) loadApps(); }catch(e){} tickClock(); if(city) city.run(true); if(Date.now()-(LS.get('intel',{t:0}).t)>30*60000) intel(); };
 window.onPauseApp = () => { closeSheet(); if(city) city.run(false); };
 
 /* ---------- the city ---------- */
 let city=null;
-city = (()=>{
+city = (()=>{ try { return (()=>{
   const cv=$('#city'), ctx=cv.getContext('2d');
   let SNAP=false, screens=[], holos=[], lanes=[], W=0,H=0,dpr=1,bgC=null,fgC=null,signs=[],ads=[],drops=[],cars=[],vents=[],puffs=[],running=false,last=0,flashT=0,col={},gen=0,t0=performance.now();
   const rnd=(a,b,R=Math.random)=>a+R()*(b-a);
@@ -1111,7 +1130,7 @@ city = (()=>{
   // paint one full-resolution frame with no HUD dimming, for the lock screen
   function snapshot(){ SNAP=true; build(); last=0; frame(performance.now()+1); const url=cv.toDataURL('image/jpeg',.9); SNAP=false; build(); last=0; frame(performance.now()+2); return url; }
   return {restyle, run, snapshot, start(){ restyle(); run(true); }, flash(){ flashT=performance.now()+140; if(!running) run(true); }};
-})();
+})(); } catch(e){ __showErr('city: '+e.message); const no=()=>{}; return {restyle:no, run:no, snapshot:()=>null, start:no, flash:no}; } })();
 
 /* ---------- boot ---------- */
 function boot(){

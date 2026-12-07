@@ -172,6 +172,29 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface fun battery(): String = battery.toString()
+        // ---- most-used apps (needs "Usage access" turned on for this app)
+        @JavascriptInterface fun usageOk(): Boolean = try {
+            val ao = getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+            @Suppress("DEPRECATION")
+            ao.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName) == android.app.AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) { false }
+        @JavascriptInterface fun requestUsage() { main.post {
+            try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))) }
+            catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (_: Exception) {} }
+        } }
+        /** Packages sorted by time on screen over the last 14 days, most used first. */
+        @JavascriptInterface fun topApps(): String {
+            val arr = JSONArray()
+            try {
+                val um = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+                val now = System.currentTimeMillis()
+                um.queryAndAggregateUsageStats(now - 14L * 86_400_000L, now).values
+                    .filter { it.totalTimeInForeground > 60_000 && it.packageName != packageName }
+                    .sortedByDescending { it.totalTimeInForeground }
+                    .forEach { arr.put(it.packageName) }
+            } catch (_: Exception) {}
+            return arr.toString()
+        }
         // ---- own lock screen
         @JavascriptInterface fun lockEnabled(): Boolean = LockState.enabled(this@MainActivity)
         @JavascriptInterface fun lockHasPin(): Boolean = LockState.hasPin(this@MainActivity)
