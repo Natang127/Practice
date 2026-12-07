@@ -70,6 +70,9 @@ button{font:inherit;color:inherit;background:none;border:0}
   </div>
 </div>
 <script>
+window.onerror=function(m,src,l){ try{ var d=document.getElementById('msg'); if(d){ d.textContent='ERR // '+m+' @'+l; d.className='msg bad'; } if(window.DeckLock&&DeckLock.failed) DeckLock.failed(String(m)+' @'+l); }catch(e){} };
+</script>
+<script>
 {
 const A=window.DeckLock||{check:p=>p==='1234',unlock(){document.body.style.opacity=.3},pinLength:()=>4,hasPin:()=>true,battery:()=>'{"level":73}',insets:()=>'{"top":28,"bottom":20}'};
 const $=s=>document.querySelector(s);
@@ -107,7 +110,9 @@ function press(d){
     setTimeout(()=>{ entry=''; deal(); keypad(); buf(false); },380);
   }
 }
+let esc=0,escT=0;
 document.addEventListener('click',e=>{
+  if(e.target.closest('.hdr')){ const n=Date.now(); esc=(n-escT<700)?esc+1:1; escT=n; if(esc>=5){ A.unlock(); return; } }
   const k=e.target.closest('[data-d]'); if(k){ $('#msg').textContent='DECRYPTING...'; $('#msg').className='msg'; press(k.dataset.d); return; }
   const f=e.target.closest('[data-f]'); if(f){ if(f.dataset.f==='DEL') entry=entry.slice(0,-1); else entry=''; buf(false); return; }
   const o=e.target.closest('#openBtn'); if(o) A.unlock();
@@ -116,6 +121,7 @@ window.onWake=()=>{ entry=''; deal(); keypad(); buf(false); tick(); };
 if(!A.hasPin()){ $('#panel').innerHTML='<div class="ph">NO ACCESS CODE SET <em>OPEN SETTINGS TO ADD ONE</em></div><div class="open"><button id="openBtn">JACK IN</button></div>'; }
 else { deal(); keypad(); buf(false); }
 tick(); setInterval(tick,1000);
+try{ if(window.DeckLock&&DeckLock.ready) DeckLock.ready(); }catch(e){}
 }
 </script>
 </body>

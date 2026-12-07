@@ -658,6 +658,7 @@ function sysSheet(){
     <div class="seg"><button class="${A.lockEnabled&&A.lockEnabled()?'on':''}" data-lock="on">On</button><button class="${A.lockEnabled&&A.lockEnabled()?'':'on'}" data-lock="off">Off</button></div>
     <div style="display:flex;gap:8px;margin-top:8px"><input class="field" id="pinIn" type="password" inputmode="numeric" maxlength="8" placeholder="${A.lockHasPin&&A.lockHasPin()?'CODE SET // CHANGE':'NEW 4-8 DIGIT CODE'}"><button class="opt" data-sys="pin" style="min-height:46px;flex:none">Set</button></div>
     <div class="k" style="margin-top:8px;text-transform:none;letter-spacing:.02em">Looks only, not real security. Turn off Samsung's lock first: Settings → Lock screen → Screen lock type → None.</div>
+    ${A.lockError&&A.lockError()?`<div class="k" style="margin-top:6px;color:var(--red2);text-transform:none">Last lock error: ${esc(A.lockError())}</div>`:''}
   </div>
   <div class="opts" style="margin-top:16px">
     <button class="opt" data-sys="lockprev">Preview lock<small>see it now</small></button>

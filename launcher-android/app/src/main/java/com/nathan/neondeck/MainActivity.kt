@@ -120,7 +120,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (LockState.enabled(this) && LockState.locked(this)) LockActivity.show(this)
         js("window.onResumeApp && onResumeApp()")
     }
     override fun onPause() { super.onPause(); js("window.onPauseApp && onPauseApp()") }
@@ -176,6 +175,7 @@ class MainActivity : AppCompatActivity() {
         // ---- own lock screen
         @JavascriptInterface fun lockEnabled(): Boolean = LockState.enabled(this@MainActivity)
         @JavascriptInterface fun lockHasPin(): Boolean = LockState.hasPin(this@MainActivity)
+        @JavascriptInterface fun lockError(): String = getSharedPreferences("lock", MODE_PRIVATE).getString("lastError", "") ?: ""
         @JavascriptInterface fun overlayOk(): Boolean = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity)
         @JavascriptInterface fun requestOverlay() { start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
         @JavascriptInterface fun setLockEnabled(on: Boolean) { LockState.setEnabled(this@MainActivity, on); main.post { LockService.sync(this@MainActivity) } }
@@ -183,7 +183,7 @@ class MainActivity : AppCompatActivity() {
             if (!Regex("^\\d{4,8}$").matches(pin)) return false
             LockState.setPin(this@MainActivity, pin); return true
         }
-        @JavascriptInterface fun previewLock() { LockState.setLocked(this@MainActivity, true); main.post { LockActivity.show(this@MainActivity) } }
+        @JavascriptInterface fun previewLock() { main.post { LockService.preview(this@MainActivity) } }
         @JavascriptInterface fun uptime(): Long = android.os.SystemClock.elapsedRealtime()
 
         // sets the LOCK screen wallpaper to a frame the page just painted (base64 JPEG)

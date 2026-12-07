@@ -26,6 +26,8 @@ import org.json.JSONObject
 class LockActivity : AppCompatActivity() {
     private lateinit var web: WebView
     @Volatile private var insets = JSONObject().put("top", 28).put("bottom", 20)
+    @Volatile private var pageReady = false
+    private val failsafe = Runnable { if (!pageReady) open() }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,7 +51,9 @@ class LockActivity : AppCompatActivity() {
             val b = ins.getInsets(WindowInsetsCompat.Type.systemBars()); val d = resources.displayMetrics.density
             insets = JSONObject().put("top", (b.top / d).toInt()).put("bottom", (b.bottom / d).toInt()); ins
         }
+        web.webChromeClient = android.webkit.WebChromeClient()
         web.loadUrl("https://appassets.androidplatform.net/assets/lock.html")
+        web.postDelayed(failsafe, 4000)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() {} })
     }
 
@@ -66,6 +70,11 @@ class LockActivity : AppCompatActivity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun ready() { pageReady = true }
+        @JavascriptInterface fun failed(why: String) {
+            getSharedPreferences("lock", MODE_PRIVATE).edit().putString("lastError", why).apply()
+            runOnUiThread { if (!pageReady) open() }
+        }
         @JavascriptInterface fun check(pin: String): Boolean = LockState.check(this@LockActivity, pin)
         @JavascriptInterface fun unlock() { runOnUiThread { open() } }
         @JavascriptInterface fun hasPin(): Boolean = LockState.hasPin(this@LockActivity)
