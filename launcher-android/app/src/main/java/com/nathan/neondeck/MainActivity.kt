@@ -1,4 +1,4 @@
-package com.nathan.smaclauncher
+package com.nathan.neondeck
 
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver

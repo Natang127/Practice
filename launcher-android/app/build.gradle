@@ -3,10 +3,10 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 android {
-    namespace 'com.nathan.smaclauncher'
+    namespace 'com.nathan.neondeck'
     compileSdk 34
     defaultConfig {
-        applicationId "com.nathan.smaclauncher"
+        applicationId "com.nathan.neondeck"
         minSdk 26
         targetSdk 34
         versionCode 2

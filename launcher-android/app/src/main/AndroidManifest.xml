@@ -9,10 +9,10 @@
         </intent>
     </queries>
     <application
-        android:label="SMAC//OS"
+        android:label="NEON//DECK"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
-        android:theme="@style/Theme.Smac">
+        android:theme="@style/Theme.NeonDeck">
         <activity android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"

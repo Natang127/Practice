@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Smac" parent="Theme.AppCompat.NoActionBar">
+    <style name="Theme.NeonDeck" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorBackgroundCacheHint">@null</item>

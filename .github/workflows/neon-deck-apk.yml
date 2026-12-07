@@ -1,8 +1,8 @@
-name: Smac Launcher APK
+name: NEON DECK APK
 on:
   workflow_dispatch:
   push:
-    paths: ['launcher-android/**', '.github/workflows/smac-launcher-apk.yml']
+    paths: ['launcher-android/**', '.github/workflows/neon-deck-apk.yml']
 permissions:
   contents: write
 jobs:
@@ -16,16 +16,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: smac-launcher-debug-keystore-v1
+          key: neon-deck-debug-keystore-v1
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
       - name: Build
         working-directory: launcher-android
         run: gradle assembleDebug --no-daemon
       - name: Rename
-        run: cp launcher-android/app/build/outputs/apk/debug/app-debug.apk smac-launcher.apk
+        run: cp launcher-android/app/build/outputs/apk/debug/app-debug.apk neon-deck.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: smac-launcher-latest
-          name: SMAC//OS launcher (latest)
-          files: smac-launcher.apk
+          tag_name: neon-deck-latest
+          name: NEON//DECK launcher (latest)
+          files: neon-deck.apk
