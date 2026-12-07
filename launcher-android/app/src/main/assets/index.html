@@ -545,7 +545,7 @@ window.onPauseApp = () => { closeSheet(); if(city) city.run(false); };
 let city=null;
 city = (()=>{
   const cv=$('#city'), ctx=cv.getContext('2d');
-  let SNAP=false, W=0,H=0,dpr=1,bgC=null,fgC=null,signs=[],ads=[],drops=[],cars=[],vents=[],puffs=[],running=false,last=0,flashT=0,col={},gen=0,t0=performance.now();
+  let SNAP=false, screens=[], holos=[], lanes=[], W=0,H=0,dpr=1,bgC=null,fgC=null,signs=[],ads=[],drops=[],cars=[],vents=[],puffs=[],running=false,last=0,flashT=0,col={},gen=0,t0=performance.now();
   const rnd=(a,b,R=Math.random)=>a+R()*(b-a);
   const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#fff';
   // seeded random so the skyline is the same every launch
@@ -620,6 +620,15 @@ city = (()=>{
     for(let y=top+30;y<H;y+=6) if(R()<.4*P.win){ g.fillStyle=rgba('#dfe9ff',rnd(.12,.4,R)); g.fillRect(x+rnd(4,w-12,R),y,rnd(6,18,R),2); }                // tidy office floors
     g.fillStyle='#05060c'; g.fillRect(x-4,top-10,w+8,12); g.fillStyle=rgba(col.r,.8); g.fillRect(x-4,top-2,w+8,2);                                                   // crown slab + red band
     g.fillStyle='#05060c'; g.fillRect(x+w*.5-1,top-60,2,50);
+    // cantilevered pod hanging off the crown
+    const side=R()<.5?-1:1, px=side<0?x-w*.35:x+w*.85, pw=w*.5, py=top+rnd(30,90,R);
+    g.fillStyle='#0a0d18'; g.fillRect(px,py,pw,26); g.fillStyle=rgba(col.c,.6*P.neon+.15); g.fillRect(px+4,py+10,pw-8,3);
+    g.fillStyle='#0a0d18'; g.beginPath(); g.moveTo(side<0?x:x+w,py+26); g.lineTo(side<0?px+pw*.4:px+pw*.6,py+60); g.lineTo(side<0?x:x+w,py+70); g.fill();
+    // neon trim up both edges and across the roof
+    g.save(); const tc=R()<.5?col.c:col.m; g.shadowColor=tc; g.shadowBlur=10; g.strokeStyle=rgba(tc,.85*P.neon+.12); g.lineWidth=1.6;
+    g.beginPath(); g.moveTo(x+.8,H); g.lineTo(x+.8,top+28); g.lineTo(x+w*.15,top+.8); g.lineTo(x+w-.8,top+.8); g.lineTo(x+w-.8,H); g.stroke(); g.restore();
+    // giant vertical LED screen on the face (animated later)
+    screens.push({x:x+w*.18,y:top+rnd(110,200,R),w:w*.64,h:Math.min(H*.32,rnd(H*.18,H*.3,R)),k:screens.length});
     return {bx:x+w*.5,by:top-60};
   }
   // ---- LUXURY: slender gold needle with stacked rings and a diamond crown
@@ -634,6 +643,8 @@ city = (()=>{
     const b=building(g,x,top,w,['#1b1229','#0c0914'],col.c,[col.c,'#ffd27a','#ff9ed8'],.07,false);
     if(R()<.6){ const c=[col.m,col.c,col.y,'#7dff4a'][(R()*4)|0]; g.fillStyle=rgba(c,.28*P.neon+.08); g.fillRect(x+w*.15,top+rnd(30,90,R),w*.7,rnd(18,40,R)); }   // holo panel
     if(R()<.5){ g.fillStyle=rgba([col.m,col.c][(R()*2)|0],.5*P.neon+.1); g.beginPath(); g.arc(x+w/2,top+4,w*.32,Math.PI,0); g.fill(); g.fillStyle='#1b1229'; g.beginPath(); g.arc(x+w/2,top+6,w*.28,Math.PI,0); g.fill(); }   // rounded crown ring
+    if(R()<.7){ g.save(); const tc=[col.m,col.c,col.y][(R()*3)|0]; g.shadowColor=tc; g.shadowBlur=8; g.fillStyle=rgba(tc,.8*P.neon+.1); g.fillRect(x+2,top,w-4,1.5); if(R()<.6) g.fillRect(x+2,top,1.5,rnd(40,140,R)); g.restore(); }   // neon roofline
+    if(R()<.35) holos.push({x:x+w/2,y:top-rnd(30,70,R),s:rnd(14,24,R),c:[col.c,col.m,col.y][(R()*3)|0],t:R()<.5?'ring':'glyph',g:['電','夢','光','ネ','24','∞'][(R()*6)|0]});
     return b;
   }
   // ---- SLUM: stacked, patched boxes with rooftop junk, laundry, dishes, tarps
@@ -651,7 +662,7 @@ city = (()=>{
   function build(){
     dpr=SNAP?(window.devicePixelRatio||1):Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; seed=1337;
     cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    signs=[]; ads=[]; const beacons=[];
+    signs=[]; ads=[]; screens=[]; holos=[]; lanes=[]; const beacons=[];
     let g; [bgC,g]=off(W,H);
     const sky=g.createLinearGradient(0,0,0,H*.72);
     sky.addColorStop(0,P.sky[0]); sky.addColorStop(.55,P.sky[1]); sky.addColorStop(1,P.sky[2]);
@@ -672,6 +683,11 @@ city = (()=>{
     // ---- far layer (own canvas so light + haze only touch buildings)
     let farC, fg2; [farC,fg2]=off(W,H); const gSky=g; g=fg2;
     let x=-10; while(x<W+10){ const w=rnd(22,55,R), top=H*.47+rnd(-60,40,R); building(g,x,top,w,['#2a1838','#170d22'],col.m,['#6b5a9a','#9b6bb0'],.03,false); x+=w+rnd(-4,2,R); }
+    { const ax=W*.62, aw=W*.62, ab=H*.62, tiers=7; for(let k=0;k<tiers;k++){ const tw2=aw*(1-k/tiers*.8), th2=H*.045, ty=ab-k*th2*1.05;
+        g.fillStyle=mixHex('#1a1030','#2a1a44',k/tiers); g.fillRect(ax-tw2/2,ty-th2,tw2,th2+2);
+        g.fillStyle=rgba(k%2?col.y:col.c,.55*P.neon+.08); for(let lx=ax-tw2/2+6;lx<ax+tw2/2-6;lx+=9) if(R()<.55) g.fillRect(lx,ty-th2*.55,4,2);
+        g.fillStyle=rgba(col.m,.5*P.neon+.05); g.fillRect(ax-tw2/2,ty-th2,tw2,1.2); }
+      g.fillStyle='#120b1d'; g.fillRect(ax-3,ab-tiers*H*.047-H*.08,6,H*.08); beacons.push({bx:ax,by:ab-tiers*H*.047-H*.08}); }
     const tx=W*.24, tw=Math.max(70,W*.2);
     g.fillStyle='#120b1d'; g.beginPath(); g.moveTo(tx,H); g.lineTo(tx,H*.24); g.lineTo(tx+tw*.5,H*.12); g.lineTo(tx+tw,H*.24); g.lineTo(tx+tw,H); g.fill();
     g.fillStyle=rgba(col.y,.85); for(let y=H*.26;y<H;y+=14) g.fillRect(tx+tw*.5-1.5,y,3,7);
@@ -686,6 +702,12 @@ city = (()=>{
     [[W*.58,W*.17,H*.16],[W*.8,W*.13,H*.26],[W*.04,W*.12,H*.3]].forEach(([cx,cw,ct])=>{ beacons.push(corp(g,cx,ct,cw)); });
     // luxury spire: one slender gold needle above the rest
     lux(g,W*.44,H*.2,W*.06);
+    // sky-bridges linking towers
+    [[W*.16,W*.58,H*.42],[W*.75,W*.8,H*.5],[W*.16,W*.58,H*.36]].forEach(([x1,x2,yb])=>{ g.fillStyle='#0a0c16'; g.fillRect(x1,yb,x2-x1,9);
+      g.fillStyle=rgba('#ffe6b0',.7*P.win+.1); for(let lx=x1+4;lx<x2-4;lx+=7) g.fillRect(lx,yb+3,4,3);
+      g.save(); g.shadowColor=col.c; g.shadowBlur=8; g.fillStyle=rgba(col.c,.8*P.neon+.1); g.fillRect(x1,yb+9,x2-x1,1.2); g.restore(); });
+    // air-traffic lanes: streams of vehicles in the sky
+    for(let k=0;k<4;k++) lanes.push({y:H*(.16+k*.075)+rnd(-10,10,R),dir:k%2?1:-1,n:Math.round(rnd(10,18,R)),v:rnd(.6,1.2,R),off:rnd(0,W,R)});
     // flashy middle-class blocks
     x=-20; while(x<W+20){ const w=rnd(40,85,R), top=H*.55+rnd(-90,60,R); const b=flashy(g,x,top,w); if(b) beacons.push(b);
       if(R()<.5) signs.push(makeSign(x+rnd(4,w-24,R),top+rnd(26,120,R),11+R()*4,false)); x+=w+rnd(-6,4,R); }
@@ -750,6 +772,24 @@ city = (()=>{
         const gr=ctx.createLinearGradient(bx,H*.6,bx+Math.cos(a)*L,H*.6+Math.sin(a)*L); gr.addColorStop(0,rgba(c,.16)); gr.addColorStop(1,rgba(c,0));
         ctx.fillStyle=gr; ctx.beginPath(); ctx.moveTo(bx,H*.6); ctx.lineTo(bx+Math.cos(a-.06)*L,H*.6+Math.sin(a-.06)*L); ctx.lineTo(bx+Math.cos(a+.06)*L,H*.6+Math.sin(a+.06)*L); ctx.fill(); });
       ctx.restore(); }
+    // giant LED screens on the corp towers
+    screens.forEach(sc=>{ const ph=(T*.15+sc.k*.37)%1, c1=[col.y,col.c,col.m,col.r][(Math.floor(T/6)+sc.k)%4], c2=[col.m,col.y,col.c][(Math.floor(T/6)+sc.k)%3];
+      ctx.save(); ctx.globalAlpha=Math.max(.35,P.neon)*.85; const gr=ctx.createLinearGradient(0,sc.y,0,sc.y+sc.h); gr.addColorStop(0,rgba(c1,.75)); gr.addColorStop(1,rgba(c2,.75)); ctx.fillStyle=gr; ctx.fillRect(sc.x,sc.y,sc.w,sc.h);
+      ctx.fillStyle='rgba(255,255,255,.85)'; ctx.font=`900 ${sc.w*.62}px "Noto Sans CJK JP",Orbitron,sans-serif`; ctx.textBaseline='top';
+      const gl=['光','夢','電','未','夜'][(Math.floor(T/6)+sc.k)%5]; ctx.fillText(gl,sc.x+sc.w*.16,sc.y+sc.h*.12); ctx.font=`${Math.max(7,sc.w*.13)}px "Share Tech Mono",monospace`; ctx.fillText('24/7',sc.x+sc.w*.22,sc.y+sc.h*.8);
+      ctx.fillStyle='rgba(0,0,0,.28)'; for(let yy=sc.y;yy<sc.y+sc.h;yy+=3) ctx.fillRect(sc.x,yy,sc.w,1);
+      ctx.fillStyle='rgba(255,255,255,.22)'; ctx.fillRect(sc.x,sc.y+ph*sc.h,sc.w,4);
+      ctx.restore(); });
+    // air-traffic streams
+    lanes.forEach(L=>{ for(let i=0;i<L.n;i++){ const sp=W/L.n, x=((L.off+i*sp+(live||SNAP?T:0)*40*L.v*L.dir)%(W+40)+W+40)%(W+40)-20, y=L.y+Math.sin(i*1.7)*3, c=L.dir>0?'#ff4a4a':'#fff0c8';
+      ctx.fillStyle=P.neon<.3?'#1a1820':c; ctx.fillRect(x,y,4,1.6); if(P.neon>=.3){ ctx.fillStyle=rgba(c,.25); ctx.fillRect(L.dir>0?x-14:x+4,y+.3,14,1); } } });
+    // holograms floating over the rooftops
+    holos.forEach((h,i)=>{ ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=(.55+.25*Math.sin(T*2+i))*Math.max(.3,P.neon);
+      const bob=Math.sin(T*.8+i)*3; ctx.strokeStyle=rgba(h.c,.9); ctx.fillStyle=rgba(h.c,.85); ctx.shadowColor=h.c; ctx.shadowBlur=12;
+      if(h.t==='ring'){ ctx.lineWidth=1.5; ctx.beginPath(); ctx.ellipse(h.x,h.y+bob,h.s,h.s*Math.abs(Math.cos(T*.9+i))*.9+2,0,0,7); ctx.stroke(); ctx.beginPath(); ctx.ellipse(h.x,h.y+bob,h.s*.6,h.s*.6*Math.abs(Math.sin(T*.9+i))+1.5,0,0,7); ctx.stroke(); }
+      else { ctx.font=`700 ${h.s*1.4}px "Noto Sans CJK JP",sans-serif`; ctx.textAlign='center'; ctx.fillText(h.g,h.x,h.y+bob); }
+      ctx.globalAlpha*=.35; const bm=ctx.createLinearGradient(0,h.y+bob,0,h.y+h.s*3); bm.addColorStop(0,rgba(h.c,.5)); bm.addColorStop(1,rgba(h.c,0)); ctx.fillStyle=bm; ctx.beginPath(); ctx.moveTo(h.x-h.s*.8,h.y+bob); ctx.lineTo(h.x+h.s*.8,h.y+bob); ctx.lineTo(h.x+3,h.y+h.s*3); ctx.lineTo(h.x-3,h.y+h.s*3); ctx.fill();
+      ctx.restore(); });
     if(Math.floor(T*1.2)%2===0){ ctx.fillStyle=col.r; ctx.shadowColor=col.r; ctx.shadowBlur=10; (bgC.beacons||[]).forEach(b=>ctx.fillRect(b.bx-2,b.by-2,4,4)); ctx.shadowBlur=0; }
     { const bx=((T*9)%(W+260))-130, by=H*.2+Math.sin(T*.3)*6; ctx.save(); ctx.fillStyle='#0b0912'; ctx.beginPath(); ctx.ellipse(bx,by,58,16,0,0,7); ctx.fill();
       ctx.fillStyle='#0b0912'; ctx.fillRect(bx-14,by+12,28,7); const bc=col.c; ctx.shadowColor=bc; ctx.shadowBlur=14; ctx.fillStyle=rgba(bc,.75*P.neon+.15); ctx.fillRect(bx-40,by-7,80,13);
