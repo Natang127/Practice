@@ -3,56 +3,29 @@ package com.nathan.tidy
 import android.content.pm.ApplicationInfo
 
 /**
- * Groups, in display order. [parentName] is where a group folds into when it would
- * only hold a single app (keeps the drawer from filling up with 1-app sections).
+ * Hints only — NOT buckets. Each app gets a weighted bag of features (what it is, who made it,
+ * words in its name). The Organizer then clusters YOUR apps by how similar those bags are plus how
+ * you actually use them, so the groups that come out depend entirely on what's installed.
  */
-enum class Cat(val title: String, val color: Int, val parentName: String?) {
-    SOCIAL("Social", 0xFFFF5C8A.toInt(), null),
-    CHAT("Messages", 0xFF4ADE80.toInt(), "SOCIAL"),
-    VIDEO("Watch", 0xFFFF6B4A.toInt(), null),
-    MUSIC("Music & Audio", 0xFFB57BFF.toInt(), "VIDEO"),
-    PHOTOS("Camera & Photos", 0xFFFFC94A.toInt(), null),
-    GAMES("Games", 0xFF7CE7FF.toInt(), null),
-    AI("AI", 0xFF9EF0C9.toInt(), "TOOLS"),
-    WORK("Work & School", 0xFF5B9DFF.toInt(), null),
-    MONEY("Shopping & Money", 0xFF3DDC97.toInt(), null),
-    FOOD("Food & Delivery", 0xFFFF9F43.toInt(), "MONEY"),
-    TRAVEL("Maps & Travel", 0xFF38BDF8.toInt(), null),
-    HEALTH("Health & Fitness", 0xFFF472B6.toInt(), null),
-    NEWS("News & Reading", 0xFFCBD5E1.toInt(), null),
-    TOOLS("Tools", 0xFF94A3B8.toInt(), null),
-    SYSTEM("System", 0xFF64748B.toInt(), null),
-    OTHER("Other", 0xFF6B7280.toInt(), null);
+object Knowledge {
 
-    val parent: Cat? get() = parentName?.let { valueOf(it) }
-}
+    private val exact: Map<String, String> = HashMap<String, String>().apply {
+        fun put(c: String, vararg p: String) = p.forEach { this[it] = c }
 
-/**
- * Decides a group for every app, most-trusted signal first:
- *  1. hand-curated package list (covers the popular stuff exactly)
- *  2. Android's own game flag / the category the developer declared
- *  3. keyword rules on the package name + label
- *  4. vendor/system fallbacks
- */
-object Categorizer {
-
-    private val exact: Map<String, Cat> = HashMap<String, Cat>().apply {
-        fun put(c: Cat, vararg p: String) = p.forEach { this[it] = c }
-
-        put(Cat.SOCIAL,
+        put("social",
             "com.instagram.android", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
             "com.snapchat.android", "com.facebook.katana", "com.facebook.lite", "com.twitter.android",
             "com.instagram.barcelona", "com.reddit.frontpage", "com.pinterest", "com.tumblr",
             "com.linkedin.android", "com.bereal.ft", "org.joinmastodon.android", "xyz.blueskyweb.app",
             "com.lemon8.android", "com.yubo.app", "com.locket.Locket", "com.discord.social")
-        put(Cat.CHAT,
+        put("chat",
             "com.whatsapp", "com.whatsapp.w4b", "com.facebook.orca", "org.telegram.messenger",
             "org.thoughtcrime.securesms", "com.discord", "com.samsung.android.messaging",
             "com.google.android.apps.messaging", "com.google.android.apps.dynamite",
             "com.Slack", "com.kakao.talk", "jp.naver.line.android", "com.viber.voip",
             "com.tencent.mm", "com.skype.raider", "com.groupme.android", "kik.android",
             "com.google.android.apps.tachyon", "com.textra", "com.textnow", "com.pinger.textfree")
-        put(Cat.VIDEO,
+        put("video",
             "com.google.android.youtube", "com.google.android.apps.youtube.kids", "com.netflix.mediaclient",
             "com.disney.disneyplus", "com.hulu.plus", "com.amazon.avod.thirdpartyclient",
             "com.wbd.stream", "com.hbo.hbonow", "tv.twitch.android.app", "com.crunchyroll.crunchyroid",
@@ -60,20 +33,20 @@ object Categorizer {
             "com.google.android.videos", "com.tubitv", "com.pluto.tv", "com.vudu.android.app",
             "com.samsung.android.tvplus", "com.kick.mobile", "com.mxtech.videoplayer.ad",
             "com.google.android.apps.youtube.unplugged", "com.fubo.firetv.screen", "com.sling")
-        put(Cat.MUSIC,
+        put("music",
             "com.spotify.music", "com.google.android.apps.youtube.music", "com.apple.android.music",
             "com.soundcloud.android", "com.pandora.android", "com.audible.application",
             "com.shazam.android", "com.aspiro.tidal", "deezer.android.app", "com.amazon.mp3",
             "com.google.android.apps.podcasts", "au.com.shiftyjelly.pocketcasts", "com.iheartradio.connect",
             "com.sec.android.app.voicenote", "com.sec.android.app.music", "com.samsung.android.app.soundpicker")
-        put(Cat.PHOTOS,
+        put("photos",
             "com.sec.android.app.camera", "com.sec.android.gallery3d", "com.google.android.apps.photos",
             "com.google.android.GoogleCamera", "com.snapseed", "com.niksoftware.snapseed",
             "com.adobe.lrmobile", "com.vsco.cam", "com.picsart.studio", "com.lemon.lvoverseas",
             "com.camerasideas.instashot", "com.canva.editor", "com.samsung.android.app.camera.sticker.facearavatar.preload",
             "com.samsung.android.arzone", "com.samsung.android.app.vstudio", "com.adobe.psmobile",
             "com.google.android.apps.photos.scanner", "com.lightricks.facetune.free")
-        put(Cat.GAMES,
+        put("games",
             "com.roblox.client", "com.mojang.minecraftpe", "com.supercell.clashroyale",
             "com.supercell.clashofclans", "com.supercell.brawlstars", "com.king.candycrushsaga",
             "com.innersloth.spacemafia", "com.kiloo.subwaysurf", "com.miHoYo.GenshinImpact",
@@ -83,11 +56,11 @@ object Categorizer {
             "com.microsoft.xboxone.smartglass", "com.microsoft.xcloud", "com.scee.psxandroid",
             "com.playstation.remoteplay", "com.nianticlabs.pokemongo", "com.pokemon.pokemontcg",
             "com.HoYoverse.hkrpgoversea", "com.ea.gp.fifamobile", "com.nintendo.zara")
-        put(Cat.AI,
+        put("ai",
             "com.openai.chatgpt", "com.anthropic.claude", "com.google.android.apps.bard",
             "ai.perplexity.app.android", "com.microsoft.copilot", "ai.character.app",
             "com.deepseek.chat", "ai.x.grok", "com.quora.poe", "com.google.android.apps.labs.language.tailwind")
-        put(Cat.WORK,
+        put("work",
             "com.google.android.gm", "com.google.android.calendar", "com.google.android.apps.docs",
             "com.google.android.apps.docs.editors.docs", "com.google.android.apps.docs.editors.sheets",
             "com.google.android.apps.docs.editors.slides", "com.google.android.keep",
@@ -102,7 +75,7 @@ object Categorizer {
             "com.trello", "com.asana.app", "com.evernote", "com.todoist", "com.adobe.reader",
             "com.google.android.apps.tasks", "com.google.android.apps.meetings", "com.chegg",
             "com.remind101", "com.google.android.apps.education.bloom", "com.gauthmath")
-        put(Cat.MONEY,
+        put("money",
             "com.amazon.mShop.android.shopping", "com.ebay.mobile", "com.etsy.android",
             "com.walmart.android", "com.target.ui", "com.einnovation.temu", "com.zzkko",
             "com.contextlogic.wish", "com.offerup", "com.mercariapp.mercari", "com.depop",
@@ -113,33 +86,33 @@ object Categorizer {
             "com.creditkarma.mobile", "com.greenlight.android", "com.step.android", "com.ally.MobileBanking",
             "com.discoverfinancial.mobile", "com.sofi.mobile", "com.aliexpress.buyer", "com.costco.app.android",
             "com.bestbuy.android", "com.homedepot", "com.fetchrewards.fetchrewards.hhgg", "com.ibotta.android")
-        put(Cat.FOOD,
+        put("food",
             "com.dd.doordash", "com.ubercab.eats", "com.grubhub.android", "com.instacart.client",
             "com.starbucks.mobilecard", "com.mcdonalds.app", "com.chipotle.ordering", "com.tacobell.ordering",
             "com.dominospizza", "com.chickfila.cfaflagship", "com.wendys.nutritionapp", "com.yum.pizzahut",
             "com.subway.mobile.subwayapp03", "com.postmates.android", "com.panera.bread",
             "com.dutchbros.loyalty", "com.sonic.sonicdrivein", "com.raisingcanes.app")
-        put(Cat.TRAVEL,
+        put("travel",
             "com.google.android.apps.maps", "com.waze", "com.ubercab", "me.lyft.android",
             "com.airbnb.android", "com.booking", "com.expedia.bookings", "com.tripadvisor.tripadvisor",
             "com.southwestairlines.mobile", "com.united.mobile.android", "com.delta.mobile.android",
             "com.aa.android", "com.gasbuddy.mobile", "com.transit", "com.google.android.apps.mapslite",
             "com.onxmaps.onxhunt", "com.onxmaps.backcountry", "com.alltrails.alltrails",
             "com.epicpass.android", "com.ikonpass.app", "com.hopper.mountainview.play")
-        put(Cat.HEALTH,
+        put("health",
             "com.sec.android.app.shealth", "com.google.android.apps.fitness", "com.strava",
             "com.myfitnesspal.android", "com.calm.android", "com.getsomeheadspace.android",
             "org.iggymedia.periodtracker", "com.fitbit.FitbitMobile", "com.nike.plusgps",
             "com.planetfitness.android", "com.cvs.launchers.cvs", "com.walgreens.android",
             "com.samsung.android.app.watchmanager", "com.garmin.android.apps.connectmobile",
             "com.ouraring.oura", "com.whoop.android", "com.hevy", "com.fitbod.fitbod")
-        put(Cat.NEWS,
+        put("news",
             "com.google.android.apps.magazines", "flipboard.app", "com.amazon.kindle",
             "wp.wattpad", "com.naver.linewebtoon", "com.medium.reader", "org.wikipedia",
             "com.nytimes.android", "com.cnn.mobile.android.phone", "com.foxnews.android",
             "bbc.mobile.news.ww", "com.apnews", "com.google.android.apps.books", "com.samsung.android.app.spage",
             "com.reddit.news", "com.substack.app")
-        put(Cat.TOOLS,
+        put("tools",
             "com.android.chrome", "org.mozilla.firefox", "com.brave.browser", "com.opera.browser",
             "com.sec.android.app.sbrowser", "com.microsoft.emmx", "com.duckduckgo.mobile.android",
             "com.google.android.googlequicksearchbox", "com.google.android.apps.translate",
@@ -155,7 +128,7 @@ object Categorizer {
             "com.samsung.android.app.reminder", "com.sec.android.app.kidshome", "com.google.android.apps.googleassistant",
             "com.samsung.android.voc", "com.qrcodescanner.barcodescanner", "com.nathan.smaclauncher",
             "com.nathan.pcremote", "com.nathan.powdercast", "com.nathan.reelgrabber")
-        put(Cat.SYSTEM,
+        put("system",
             "com.android.settings", "com.android.vending", "com.sec.android.app.samsungapps",
             "com.samsung.android.dialer", "com.google.android.dialer", "com.samsung.android.app.contacts",
             "com.google.android.contacts", "com.samsung.android.lool", "com.samsung.android.sm.devicesecurity",
@@ -171,46 +144,46 @@ object Categorizer {
 
     // Order matters: earlier rules win (e.g. "chatgpt" must hit AI before "chat" hits Messages).
     // A keyword starting with '=' must match a whole word; anything else matches as a substring.
-    private val rules: List<Pair<Cat, List<String>>> = listOf(
-        Cat.AI to listOf("chatgpt", "openai", "anthropic", "claude", "gemini", "perplexity", "copilot",
+    private val rules: List<Pair<String, List<String>>> = listOf(
+        "ai" to listOf("chatgpt", "openai", "anthropic", "claude", "gemini", "perplexity", "copilot",
             "character.ai", "deepseek", "grok", "=ai", "=gpt"),
-        Cat.GAMES to listOf("game", "puzzle", "solitaire", "chess", "sudoku", "roblox", "minecraft",
+        "games" to listOf("game", "puzzle", "solitaire", "chess", "sudoku", "roblox", "minecraft",
             "supercell", "rockstar", "mihoyo", "hoyoverse", "epicgames", "gameloft", "zynga", "rovio",
             "playrix", "miniclip", "voodoo", "ketchapp", "kiloo", "unity3d", "=arcade", "=rpg", "=idle",
             "simulator", "tycoon", "racing", "shooter"),
-        Cat.FOOD to listOf("food", "ubereats", "doordash", "grubhub", "pizza", "starbucks", "mcdonald",
+        "food" to listOf("food", "ubereats", "doordash", "grubhub", "pizza", "starbucks", "mcdonald",
             "chipotle", "tacobell", "burger", "dominos", "chickfila", "wendys", "instacart", "restaurant",
             "recipe", "=eats", "coffee", "donut"),
-        Cat.CHAT to listOf("messenger", "messag", "=chat", "whatsapp", "telegram", "signal", "discord",
+        "chat" to listOf("messenger", "messag", "=chat", "whatsapp", "telegram", "signal", "discord",
             "=sms", "=mms", "=im", "texting", "=text"),
-        Cat.SOCIAL to listOf("social", "instagram", "tiktok", "snapchat", "facebook", "twitter",
+        "social" to listOf("social", "instagram", "tiktok", "snapchat", "facebook", "twitter",
             "threads", "reddit", "bereal", "pinterest", "tumblr", "linkedin", "mastodon", "bluesky", "dating",
             "tinder", "bumble", "hinge"),
-        Cat.MUSIC to listOf("music", "spotify", "soundcloud", "pandora", "audible", "podcast", "radio",
+        "music" to listOf("music", "spotify", "soundcloud", "pandora", "audible", "podcast", "radio",
             "shazam", "tidal", "deezer", "audio", "=fm", "karaoke", "tuner", "=mp3", "songs", "piano", "guitar"),
-        Cat.VIDEO to listOf("video", "=tv", "movie", "stream", "netflix", "hulu", "disney", "youtube",
+        "video" to listOf("video", "=tv", "movie", "stream", "netflix", "hulu", "disney", "youtube",
             "twitch", "crunchyroll", "hbo", "=max", "peacock", "paramount", "anime", "cinema", "player"),
-        Cat.PHOTOS to listOf("camera", "photo", "gallery", "=pics", "snapseed", "lightroom", "vsco",
+        "photos" to listOf("camera", "photo", "gallery", "=pics", "snapseed", "lightroom", "vsco",
             "picsart", "capcut", "inshot", "selfie", "collage", "=cam", "wallpaper"),
-        Cat.HEALTH to listOf("health", "=fit", "fitness", "workout", "=gym", "strava", "sleep",
+        "health" to listOf("health", "=fit", "fitness", "workout", "=gym", "strava", "sleep",
             "meditat", "period", "medical", "pharmacy", "diet", "calorie", "nutrition", "yoga", "=run",
             "running", "therapy", "doctor", "hospital", "insurance"),
-        Cat.MONEY to listOf("bank", "=pay", "paypal", "payment", "wallet", "venmo", "cashapp", "=cash",
+        "money" to listOf("bank", "=pay", "paypal", "payment", "wallet", "venmo", "cashapp", "=cash",
             "finance", "credit", "invest", "=stock", "stocks", "crypto", "coinbase", "robinhood", "shop",
             "amazon", "ebay", "etsy", "walmart", "target", "temu", "shein", "offerup", "mercari", "depop",
             "coupon", "=deals", "rewards", "budget", "money", "mortgage", "loan"),
-        Cat.TRAVEL to listOf("maps", "=map", "waze", "uber", "lyft", "transit", "travel", "airbnb",
+        "travel" to listOf("maps", "=map", "waze", "uber", "lyft", "transit", "travel", "airbnb",
             "booking", "expedia", "airline", "airlines", "flight", "hotel", "=trip", "tripadvisor",
             "gasbuddy", "parking", "=ski", "trails", "rental", "=bus", "=train", "navigation", "=gps"),
-        Cat.NEWS to listOf("news", "reader", "=book", "books", "kindle", "ebook", "wattpad", "webtoon",
+        "news" to listOf("news", "reader", "=book", "books", "kindle", "ebook", "wattpad", "webtoon",
             "manga", "comic", "magazine", "flipboard", "wikipedia", "=bible", "quran", "=read"),
-        Cat.WORK to listOf("docs", "sheets", "slides", "office", "=word", "excel", "powerpoint",
+        "work" to listOf("docs", "sheets", "slides", "office", "=word", "excel", "powerpoint",
             "outlook", "=mail", "email", "calendar", "notion", "=drive", "dropbox", "onedrive", "teams",
             "=zoom", "slack", "classroom", "canvas", "schoology", "quizlet", "duolingo", "khan", "math",
             "notes", "=todo", "tasks", "evernote", "scanner", "=pdf", "school", "learn", "study",
             "=edu", "education", "student", "homework", "tutor", "language", "github", "trello", "asana",
             "planner", "=meet", "resume", "jobs", "indeed", "=work", "workspace"),
-        Cat.TOOLS to listOf("calculator", "=clock", "alarm", "timer", "weather", "forecast", "snow",
+        "tools" to listOf("calculator", "=clock", "alarm", "timer", "weather", "forecast", "snow",
             "flashlight", "torch", "=file", "files", "=vpn", "browser", "chrome", "firefox", "translate",
             "keyboard", "launcher", "remote", "tailscale", "authenticator", "password", "bitwarden",
             "cleaner", "battery", "=qr", "barcode", "compass", "recorder", "termux", "downloader",
@@ -218,49 +191,73 @@ object Categorizer {
             "assistant", "=home", "=lens", "converter", "grabber", "=units")
     )
 
-    fun categorize(pkg: String, label: String, info: ApplicationInfo): Cat {
-        exact[pkg]?.let { return it }
+    private val tagNames = mapOf(
+        "social" to "Social", "chat" to "Messages", "video" to "Watch", "music" to "Music",
+        "photos" to "Camera & Photos", "games" to "Games", "ai" to "AI", "work" to "Work & School",
+        "money" to "Money & Shopping", "food" to "Food", "travel" to "Travel", "health" to "Health",
+        "news" to "Reading", "tools" to "Tools", "system" to "System",
+    )
+    private val devNames = mapOf("sec" to "Samsung", "samsung" to "Samsung", "google" to "Google",
+        "microsoft" to "Microsoft", "facebook" to "Meta", "instagram" to "Meta", "amazon" to "Amazon",
+        "nathan" to "Made by you", "supercell" to "Supercell", "adobe" to "Adobe")
+    private val tlds = setOf("com", "org", "net", "io", "co", "me", "tv", "ai", "app", "us", "jp", "au",
+        "de", "uk", "in", "xyz", "air", "br", "fr")
+    private val genericDev = setOf("android", "app", "apps", "mobile", "client", "inc", "studio", "games")
+    private val stop = setOf("the", "for", "and", "app", "pro", "lite", "free", "mobile", "android",
+        "plus", "new", "official", "beta", "your", "with", "galaxy", "samsung", "google")
+
+    /** Feature bag, L2-normalised. Keys: t:<tag>, d:<developer>, w:<word>. */
+    fun features(pkg: String, label: String, info: ApplicationInfo): Map<String, Double> {
+        val f = HashMap<String, Double>()
+        fun add(k: String, w: Double) { f[k] = maxOf(f[k] ?: 0.0, w) }
+
+        exact[pkg]?.let { add("t:$it", 1.0) }
 
         val text = "$pkg $label".lowercase()
         val words = text.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.toHashSet()
-        val kw = keywordMatch(text, words)
+        for ((tag, keys) in rules) {
+            if (keys.any { k -> if (k.startsWith("=")) k.substring(1) in words else text.contains(k) })
+                add("t:$tag", 0.6)
+        }
 
         @Suppress("DEPRECATION")
-        if (info.flags and ApplicationInfo.FLAG_IS_GAME != 0) return Cat.GAMES
-
+        if (info.flags and ApplicationInfo.FLAG_IS_GAME != 0) add("t:games", 1.0)
         when (info.category) {
-            ApplicationInfo.CATEGORY_GAME -> return Cat.GAMES
-            ApplicationInfo.CATEGORY_AUDIO -> return Cat.MUSIC
-            ApplicationInfo.CATEGORY_VIDEO -> return Cat.VIDEO
-            ApplicationInfo.CATEGORY_IMAGE -> return Cat.PHOTOS
-            ApplicationInfo.CATEGORY_SOCIAL -> return if (kw == Cat.CHAT) Cat.CHAT else Cat.SOCIAL
-            ApplicationInfo.CATEGORY_NEWS -> return Cat.NEWS
-            ApplicationInfo.CATEGORY_MAPS -> return if (kw == Cat.FOOD) Cat.FOOD else Cat.TRAVEL
+            ApplicationInfo.CATEGORY_GAME -> add("t:games", 0.9)
+            ApplicationInfo.CATEGORY_AUDIO -> add("t:music", 0.8)
+            ApplicationInfo.CATEGORY_VIDEO -> add("t:video", 0.8)
+            ApplicationInfo.CATEGORY_IMAGE -> add("t:photos", 0.8)
+            ApplicationInfo.CATEGORY_SOCIAL -> add("t:social", 0.8)
+            ApplicationInfo.CATEGORY_NEWS -> add("t:news", 0.8)
+            ApplicationInfo.CATEGORY_MAPS -> add("t:travel", 0.8)
+            ApplicationInfo.CATEGORY_PRODUCTIVITY -> add("t:work", 0.7)
+            8 -> add("t:system", 0.7)
         }
 
-        if (kw != null) return kw
+        val parts = pkg.lowercase().split('.')
+        val dev = if (parts.size >= 2 && parts[0] in tlds) parts[1] else parts[0]
+        val devKey = if (dev == "sec") "samsung" else dev
+        if (devKey !in genericDev) add("d:$devKey", 0.35)
 
-        if (info.category == ApplicationInfo.CATEGORY_PRODUCTIVITY) return Cat.WORK
-        if (info.category == 8 /* CATEGORY_ACCESSIBILITY, API 31 */) return Cat.SYSTEM
+        val isSystem = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        if (f.keys.none { it.startsWith("t:") } && isSystem) add("t:system", 0.5)
 
-        val vendor = pkg.startsWith("com.samsung.") || pkg.startsWith("com.sec.") ||
-            pkg.startsWith("com.android.") || pkg.startsWith("com.google.android.") ||
-            pkg.startsWith("com.osp.") || pkg.startsWith("com.qualcomm.")
-        if (vendor) return Cat.SYSTEM
+        label.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
+            .filter { it.length >= 3 && it !in stop }
+            .forEach { add("w:$it", 0.25) }
 
-        val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-        if (system) return Cat.SYSTEM
-
-        return Cat.OTHER
+        val norm = Math.sqrt(f.values.sumOf { it * it })
+        return if (norm == 0.0) f else f.mapValues { it.value / norm }
     }
 
-    private fun keywordMatch(text: String, words: Set<String>): Cat? {
-        for ((cat, keys) in rules) {
-            for (k in keys) {
-                val hit = if (k.startsWith("=")) k.substring(1) in words else text.contains(k)
-                if (hit) return cat
-            }
+    fun displayName(feature: String): String {
+        val (kind, v) = feature.split(':', limit = 2).let { it[0] to it[1] }
+        return when (kind) {
+            "t" -> tagNames[v] ?: v.replaceFirstChar { it.uppercase() }
+            "d" -> devNames[v] ?: v.replaceFirstChar { it.uppercase() }
+            else -> v.replaceFirstChar { it.uppercase() }
         }
-        return null
     }
+
+    fun kindWeight(feature: String) = when (feature[0]) { 't' -> 1.0; 'd' -> 0.75; else -> 0.6 }
 }
