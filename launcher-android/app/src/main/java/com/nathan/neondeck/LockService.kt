@@ -23,7 +23,7 @@ class LockService : Service() {
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == Intent.ACTION_SCREEN_OFF && LockState.enabled(c)) {
+            if (i.action == Intent.ACTION_SCREEN_OFF && LockState.enabled(c) && LockState.hasPin(c)) {
                 LockState.setLocked(c, true)
                 showOverlay()
             }

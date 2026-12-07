@@ -118,7 +118,7 @@ document.addEventListener('click',e=>{
   const o=e.target.closest('#openBtn'); if(o) A.unlock();
 });
 window.onWake=()=>{ entry=''; deal(); keypad(); buf(false); tick(); };
-if(!A.hasPin()){ $('#panel').innerHTML='<div class="ph">NO ACCESS CODE SET <em>OPEN SETTINGS TO ADD ONE</em></div><div class="open"><button id="openBtn">JACK IN</button></div>'; }
+if(!A.hasPin()){ $('#panel').innerHTML='<div class="ph">NO ACCESS CODE SET <em>ADD ONE IN SETTINGS</em></div><div class="open"><button id="openBtn" onclick="(window.DeckLock||A).unlock()">JACK IN</button></div>'; }
 else { deal(); keypad(); buf(false); }
 tick(); setInterval(tick,1000);
 try{ if(window.DeckLock&&DeckLock.ready) DeckLock.ready(); }catch(e){}

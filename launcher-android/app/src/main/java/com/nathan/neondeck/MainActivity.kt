@@ -178,7 +178,10 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun lockError(): String = getSharedPreferences("lock", MODE_PRIVATE).getString("lastError", "") ?: ""
         @JavascriptInterface fun overlayOk(): Boolean = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity)
         @JavascriptInterface fun requestOverlay() { start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
-        @JavascriptInterface fun setLockEnabled(on: Boolean) { LockState.setEnabled(this@MainActivity, on); main.post { LockService.sync(this@MainActivity) } }
+        @JavascriptInterface fun setLockEnabled(on: Boolean): Boolean {
+            if (on && !LockState.hasPin(this@MainActivity)) return false
+            LockState.setEnabled(this@MainActivity, on); main.post { LockService.sync(this@MainActivity) }; return true
+        }
         @JavascriptInterface fun setLockPin(pin: String): Boolean {
             if (!Regex("^\\d{4,8}$").matches(pin)) return false
             LockState.setPin(this@MainActivity, pin); return true
@@ -193,7 +196,7 @@ class MainActivity : AppCompatActivity() {
                 val ok = try {
                     val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
                     android.app.WallpaperManager.getInstance(this@MainActivity)
-                        .setStream(ByteArrayInputStream(bytes), null, true, android.app.WallpaperManager.FLAG_LOCK)
+                        .setStream(ByteArrayInputStream(bytes), null, true, android.app.WallpaperManager.FLAG_LOCK or android.app.WallpaperManager.FLAG_SYSTEM)
                     true
                 } catch (_: Exception) { false }
                 js("window.onLockSet && onLockSet($ok)")

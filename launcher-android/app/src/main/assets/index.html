@@ -527,11 +527,11 @@ function moodCheck(force){
 }
 function syncLock(force){
   if(!cfg.lock||!A.setLockWallpaperB64||!city) return;
-  const M=mood(), name=M.key+'|'+cfg.theme;
+  const M=mood(), name=M.key+'|'+cfg.theme+'|w2';
   if(!force&&LS.get('lockName','')===name) return;
   setTimeout(()=>{ try{ const url=city.snapshot(); window.__pendingLock=name; A.setLockWallpaperB64(url.split(',')[1]); }catch(e){} },400);
 }
-window.onLockSet=(ok)=>{ if(ok&&window.__pendingLock){ LS.set('lockName',window.__pendingLock); toast('LOCK SCREEN // '+window.__pendingLock.split('|')[0].replace('_',' ').toUpperCase()); } };
+window.onLockSet=(ok)=>{ if(ok&&window.__pendingLock){ LS.set('lockName',window.__pendingLock); toast('WALLPAPER // '+window.__pendingLock.split('|')[0].replace('_',' ').toUpperCase()); } };
 
 /* ---------- news ticker (all made up, all for fun) ---------- */
 const NEWS=['PUEBLO CHILE HARVEST BREAKS RECORD, ENTIRE SECTOR SMELLS ROASTED','MONARCH LIFT OPS REPORT FRESH POW, LOCALS SUSPICIOUS',
@@ -707,8 +707,8 @@ document.addEventListener('click',e=>{
   const lk=e.target.closest('[data-lock]');
   if(lk){ const on=lk.dataset.lock==='on'; if(!A.setLockEnabled){ toast('LOCK UNAVAILABLE'); return; }
     if(on&&A.overlayOk&&!A.overlayOk()){ toast('ALLOW "DISPLAY OVER OTHER APPS" THEN TAP ON AGAIN'); A.requestOverlay(); return; }
-    if(on&&A.lockHasPin&&!A.lockHasPin()) toast('TIP // SET AN ACCESS CODE BELOW');
-    A.setLockEnabled(on); lk.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===lk)); buzz(false); return; }
+        if(A.setLockEnabled(on)===false){ toast('SET AN ACCESS CODE FIRST, THEN TAP ON'); const pi=$('#pinIn'); if(pi) pi.focus(); return; }
+    lk.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===lk)); toast(on?'LOCK ARMED':'LOCK OFF'); buzz(false); return; }
   const s=e.target.closest('[data-sys]');
   if(s){ const v=s.dataset.sys;
     if(v==='hidden'){showHidden=!showHidden;renderDb();closeSheet();openDb();}
