@@ -167,22 +167,19 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface fun battery(): String = battery.toString()
 
-        // sets the LOCK screen wallpaper from one of the bundled scenes (assets/walls/<name>.jpg)
+        // sets the LOCK screen wallpaper to a frame the page just painted (base64 JPEG)
         @JavascriptInterface
-        fun setLockWallpaper(name: String) {
-            if (!Regex("^[a-z]+_[a-z]+$").matches(name)) return
+        fun setLockWallpaperB64(b64: String) {
             Thread {
                 val ok = try {
-                    assets.open("walls/$name.jpg").use {
-                        android.app.WallpaperManager.getInstance(this@MainActivity)
-                            .setStream(it, null, true, android.app.WallpaperManager.FLAG_LOCK)
-                    }
+                    val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                    android.app.WallpaperManager.getInstance(this@MainActivity)
+                        .setStream(ByteArrayInputStream(bytes), null, true, android.app.WallpaperManager.FLAG_LOCK)
                     true
                 } catch (_: Exception) { false }
-                js("window.onLockSet && onLockSet('$name', $ok)")
+                js("window.onLockSet && onLockSet($ok)")
             }.start()
         }
-        @JavascriptInterface fun insets(): String = insets.toString()
 
         @JavascriptInterface
         fun launch(pkg: String, cls: String): Boolean = start(
