@@ -166,6 +166,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface fun battery(): String = battery.toString()
+
+        // sets the LOCK screen wallpaper from one of the bundled scenes (assets/walls/<name>.jpg)
+        @JavascriptInterface
+        fun setLockWallpaper(name: String) {
+            if (!Regex("^[a-z]+_[a-z]+$").matches(name)) return
+            Thread {
+                val ok = try {
+                    assets.open("walls/$name.jpg").use {
+                        android.app.WallpaperManager.getInstance(this@MainActivity)
+                            .setStream(it, null, true, android.app.WallpaperManager.FLAG_LOCK)
+                    }
+                    true
+                } catch (_: Exception) { false }
+                js("window.onLockSet && onLockSet('$name', $ok)")
+            }.start()
+        }
         @JavascriptInterface fun insets(): String = insets.toString()
 
         @JavascriptInterface

@@ -240,7 +240,7 @@ const A = window.Android || {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem('deck.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('deck.'+k,JSON.stringify(v))}catch(e){}}};
-const cfg = Object.assign({theme:'street',icons:'tint',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true}, LS.get('cfg',{}));
+const cfg = Object.assign({theme:'street',icons:'tint',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true,lock:true,tod:'auto'}, LS.get('cfg',{}));
 const saveCfg = () => LS.set('cfg',cfg);
 let apps=[], pinned=LS.get('pinned',null), dock=LS.get('dock',null), hidden=LS.get('hidden',[]), usage=LS.get('usage',{});
 const key = a => a.pkg+'/'+a.cls;
@@ -276,6 +276,7 @@ function tickClock(){
   $('#ampm').textContent=ap; $('#secs').textContent=':'+String(s).padStart(2,'0');
   const k=Math.floor(s/2); secCells.forEach((x,i)=>x.className=i<k?'on':i===k?'now':'');
   $('#dateBtn').textContent = d.toLocaleDateString('en-US',{weekday:'short'}).toUpperCase()+' '+d.toLocaleDateString('en-US',{month:'short',day:'2-digit'}).toUpperCase()+' '+d.getFullYear();
+  if(s===0) moodCheck(false);
   const up=Math.floor((Date.now()-started)/60000); $('#uptime').textContent='UPTIME '+String(Math.floor(up/60)).padStart(2,'0')+':'+String(up%60).padStart(2,'0');
 }
 window.onBattery = o => {
@@ -303,12 +304,13 @@ async function intel(force){
   if(cache) showIntel(cache);
   if(!force && cache && Date.now()-cache.t<30*60000) return;
   try{
-    const u='https://api.open-meteo.com/v1/forecast?latitude=38.25,38.512&longitude=-104.61,-106.332&elevation=1430,3444&current=temperature_2m,wind_speed_10m,weather_code&daily=snowfall_sum&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FDenver&forecast_days=4';
+    const u='https://api.open-meteo.com/v1/forecast?latitude=38.25,38.512&longitude=-104.61,-106.332&elevation=1430,3444&current=temperature_2m,wind_speed_10m,weather_code,is_day&daily=snowfall_sum,sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FDenver&forecast_days=4';
     const r=await fetch(u); if(!r.ok) throw 0; const j=await r.json();
     const p=j[0], m=j[1];
     const d={t:Date.now(),temp:p.current.temperature_2m,wind:p.current.wind_speed_10m,code:p.current.weather_code,
-      snow:m.daily.snowfall_sum.slice(0,3).reduce((a,b)=>a+(b||0),0), snowDays:m.daily.snowfall_sum.slice(0,4), mtemp:m.current.temperature_2m};
-    LS.set('intel',d); showIntel(d);
+      snow:m.daily.snowfall_sum.slice(0,3).reduce((a,b)=>a+(b||0),0), snowDays:m.daily.snowfall_sum.slice(0,4), mtemp:m.current.temperature_2m,
+      rise:p.daily.sunrise[0], set:p.daily.sunset[0]};
+    LS.set('intel',d); showIntel(d); moodCheck(true);
   }catch(e){ if(!cache){$('#wx').textContent='NO SIGNAL // TAP';$('#snowS').textContent='NO SIGNAL // TAP';} }
 }
 function showIntel(d){
@@ -319,6 +321,40 @@ function showIntel(d){
   s.textContent = d.snow<0.3 ? 'DRY · '+Math.round(d.mtemp)+'°F UP TOP' : (d.snow>=6?'⚠ POWDER ALERT · ':'PEAK ')+['TODAY','TMRW','+2D','+3D'][best]+' · '+Math.round(d.mtemp)+'°F';
   s.classList.toggle('alert',d.snow>=6);
 }
+
+/* ---------- mood: time of day + live weather ---------- */
+function mood(){
+  if(window.__fm) return Object.assign({key:window.__fm.time+'_'+window.__fm.weather},window.__fm);
+  const d=LS.get('intel',null), now=new Date();
+  let time;
+  if(cfg.tod==='night') time='night';
+  else {
+    const mins=x=>{ const t=new Date(x); return t.getHours()*60+t.getMinutes(); };
+    const m=now.getHours()*60+now.getMinutes();
+    const rise=d&&d.rise?mins(d.rise):6*60+50, set=d&&d.set?mins(d.set):16*60+45;   // Pueblo December fallback
+    time = (m>=rise-30&&m<rise+90)?'dawn' : (m>=set-90&&m<set+40)?'dusk' : (m>=rise+90&&m<set-90)?'day' : 'night';
+  }
+  const c=d&&Date.now()-d.t<3*3600e3 ? d.code : null;
+  const weather = c==null?'rain' : c>=95?'storm' : (c>=71&&c<=77)||c===85||c===86?'snow' : (c>=51&&c<=67)||(c>=80&&c<=82)?'rain' : (c===45||c===48)?'fog' : 'clear';
+  return {time,weather,key:time+'_'+weather};
+}
+const WALL={clear:{dawn:'dawn_clear',day:'day_clear',dusk:'dusk_clear',night:'night_clear'},
+  rain:{dawn:'day_rain',day:'day_rain',dusk:'dusk_rain',night:'night_rain'},
+  snow:{dawn:'day_snow',day:'day_snow',dusk:'dusk_snow',night:'night_snow'},
+  fog:{dawn:'dawn_fog',day:'dawn_fog',dusk:'dawn_fog',night:'night_rain'},
+  storm:{dawn:'night_storm',day:'night_storm',dusk:'night_storm',night:'night_storm'}};
+let lastMood='';
+function moodCheck(force){
+  const M=mood();
+  $('#rail').textContent='// '+M.time.toUpperCase()+' · '+M.weather.toUpperCase()+' ▮ 38.25N 104.61W ▮ NEURAL LINK STABLE';
+  if(M.key!==lastMood||force){ const changed=M.key!==lastMood; lastMood=M.key; if(changed&&city) city.restyle(); syncLock(); }
+}
+function syncLock(force){
+  if(!cfg.lock||!A.setLockWallpaper) return;
+  const M=mood(), name=WALL[M.weather][M.time];
+  if(force||LS.get('lockName','')!==name) A.setLockWallpaper(name);
+}
+window.onLockSet=(name,ok)=>{ if(ok){ LS.set('lockName',name); toast('LOCK SCREEN // '+name.replace('_',' ').toUpperCase()); } };
 
 /* ---------- news ticker (all made up, all for fun) ---------- */
 const NEWS=['PUEBLO CHILE HARVEST BREAKS RECORD, ENTIRE SECTOR SMELLS ROASTED','MONARCH LIFT OPS REPORT FRESH POW, LOCALS SUSPICIOUS',
@@ -424,7 +460,7 @@ function act(id,k){
   closeSheet(); renderHome(); renderDb();
 }
 function seg(name,vals,cur){ return `<div class="cfg"><div class="k">${name}</div><div class="seg">${vals.map(([v,l])=>`<button class="${String(v)===String(cur)?'on':''}" data-cfg="${name}" data-v="${v}">${l}</button>`).join('')}</div></div>`; }
-const CFGMAP={'Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Rain':'rain','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
+const CFGMAP={'Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Weather FX':'rain','Time of day':'tod','Lock screen sync':'lock','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
 function sysSheet(){
   openSheet(`<div class="bandh">System config<small>v2.1 · ${apps.length} APPS</small></div>
   <div class="cfg"><div class="k">Runner handle</div><input class="field" id="handleIn" maxlength="18" value="${esc(cfg.handle)}"></div>
@@ -432,7 +468,9 @@ function sysSheet(){
   ${seg('Icon filter',[['tint','Neon'],['mono','Chrome'],['none','Original']],cfg.icons)}
   ${seg('Glitch',[['off','Off'],['low','Low'],['high','Max']],cfg.glitch)}
   ${seg('City',[[true,'Live'],[false,'Still']],cfg.city)}
-  ${seg('Rain',[[true,'On'],[false,'Off']],cfg.rain)}
+  ${seg('Weather FX',[[true,'Live'],[false,'Off']],cfg.rain)}
+  ${seg('Time of day',[['auto','Auto'],['night','Always night']],cfg.tod)}
+  ${seg('Lock screen sync',[[true,'On'],[false,'Off']],cfg.lock)}
   ${seg('Scanlines',[[true,'On'],[false,'Off']],cfg.scan)}
   ${seg('Boot sequence',[[true,'On'],[false,'Off']],cfg.boot)}
   ${seg('Grid',[[4,'4 wide'],[5,'5 wide']],cfg.cols)}
@@ -446,7 +484,7 @@ function sysSheet(){
   </div>`);
   $('#handleIn').addEventListener('input',e=>{cfg.handle=e.target.value.toUpperCase().slice(0,18);saveCfg();applyCfg();});
 }
-window.__sys=sysSheet; window.__theme=t=>{closeSheet();cfg.theme=t;applyCfg();};
+window.__sys=sysSheet; window.__mood=(t,w)=>{window.__fm={time:t,weather:w}; lastMood=''; moodCheck(false);}; window.__theme=t=>{closeSheet();cfg.theme=t;applyCfg();};
 
 /* ---------- touch: taps, long-press, swipes ---------- */
 let t0=null, lp=null, lpFired=false;
@@ -478,7 +516,7 @@ document.addEventListener('click',e=>{
   if(lpFired){ lpFired=false; e.preventDefault(); return; }
   if(e.target.closest('#scrim')){ closeSheet(); return; }
   const c=e.target.closest('[data-cfg]');
-  if(c){ const f=CFGMAP[c.dataset.cfg]; let v=c.dataset.v; v=v==='true'?true:v==='false'?false:/^\d+$/.test(v)?+v:v; cfg[f]=v; saveCfg(); applyCfg(); c.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===c)); if(f==='cols') renderHome(); buzz(false); return; }
+  if(c){ const f=CFGMAP[c.dataset.cfg]; let v=c.dataset.v; v=v==='true'?true:v==='false'?false:/^\d+$/.test(v)?+v:v; cfg[f]=v; saveCfg(); applyCfg(); if(f==='tod'||f==='lock'){ lastMood=''; moodCheck(true); } c.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===c)); if(f==='cols') renderHome(); buzz(false); return; }
   const s=e.target.closest('[data-sys]');
   if(s){ const v=s.dataset.sys;
     if(v==='hidden'){showHidden=!showHidden;renderDb();closeSheet();openDb();}
@@ -512,9 +550,15 @@ city = (()=>{
   let seed=1337; const R=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
   const off=(w,h)=>{const c=document.createElement('canvas');c.width=Math.ceil(w*dpr);c.height=Math.ceil(h*dpr);const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);return [c,g];};
   const rgba=(hex,a)=>{const h=hex.replace('#','');const n=parseInt(h.length===3?h.split('').map(x=>x+x).join(''):h.slice(0,6),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
-  function restyle(){ col={y:css('--y'),c:css('--c'),r:css('--r'),m:css('--m')}; build(); }
+  const PAL={night:{sky:['#04030a','#120821',null,'#1a0a1f'],sun:.0,neon:1,win:1,fog:'#2a1236'},
+    dusk:{sky:['#1a0b2e','#5b1a4a','#d2405a','#3a1430'],sun:1,neon:.95,win:.8,fog:'#5a2440',s1:'#ffd36a',s2:'#ff3c5a'},
+    dawn:{sky:['#0e1a33','#2c3d66','#b39ab8','#3a3048'],sun:.7,neon:.6,win:.5,fog:'#8a8aa8',s1:'#fff1c8',s2:'#ffb08a'},
+    day:{sky:['#3a3a38','#6e6650','#c9b27a','#3a3428'],sun:.6,neon:.45,win:.3,fog:'#a89870',s1:'#fff8d8',s2:'#f3d98a'}};
+  let PM={time:'night',weather:'rain'}, P=PAL.night, bolt=0, flakes=[];
+  function restyle(){ col={y:css('--y'),c:css('--c'),r:css('--r'),m:css('--m')}; PM=mood(); P=PAL[PM.time]; build(); }
 
   function building(g,x,top,w,shade,rim,winCols,winRate,near){
+    winRate*=P.win;
     const gr=g.createLinearGradient(0,top,0,H); gr.addColorStop(0,shade[0]); gr.addColorStop(1,shade[1]);
     g.fillStyle=gr;
     const step=R()<.4;
@@ -543,20 +587,23 @@ city = (()=>{
     signs=[]; ads=[]; const beacons=[];
     let g; [bgC,g]=off(W,H);
     const sky=g.createLinearGradient(0,0,0,H);
-    sky.addColorStop(0,'#04030a'); sky.addColorStop(.35,'#120821'); sky.addColorStop(.6,rgba(col.m,.38)); sky.addColorStop(.75,'#1a0a1f'); sky.addColorStop(1,'#050409');
+    sky.addColorStop(0,P.sky[0]); sky.addColorStop(.35,P.sky[1]); sky.addColorStop(.6,P.sky[2]||rgba(col.m,.38)); sky.addColorStop(.75,P.sky[3]); sky.addColorStop(1,'#050409');
+    if(PM.weather==='storm'||PM.weather==='rain'){ g.fillStyle='rgba(10,12,20,.28)'; }
     g.fillStyle=sky; g.fillRect(0,0,W,H);
     const sx=W*.66, sy=H*.43, sr=Math.min(W*.36,170);
-    const halo=g.createRadialGradient(sx,sy,sr*.4,sx,sy,sr*2.6); halo.addColorStop(0,rgba(col.y,.35)); halo.addColorStop(1,rgba(col.y,0)); g.fillStyle=halo; g.fillRect(0,0,W,H);
-    const sun=g.createLinearGradient(0,sy-sr,0,sy+sr); sun.addColorStop(0,rgba(col.y,.95)); sun.addColorStop(1,rgba(col.r,.9));
+    const overcast=PM.weather!=='clear', s1=P.s1||col.y, s2=P.s2||col.r, sa=overcast?(PM.weather==='storm'?.12:.3):(PM.time==='night'?.85:1);
+    if(PM.time==='night'&&PM.weather==='clear'){ for(let i=0;i<120;i++){ g.fillStyle='rgba(255,255,255,'+rnd(.15,.7,R)+')'; g.fillRect(rnd(0,W,R),rnd(0,H*.45,R),1.4,1.4);} }
+    const halo=g.createRadialGradient(sx,sy,sr*.4,sx,sy,sr*2.6); halo.addColorStop(0,rgba(s1,.35*sa)); halo.addColorStop(1,rgba(s1,0)); g.fillStyle=halo; g.fillRect(0,0,W,H);
+    const sun=g.createLinearGradient(0,sy-sr,0,sy+sr); sun.addColorStop(0,rgba(s1,.95*sa)); sun.addColorStop(1,rgba(s2,.9*sa));
     g.save(); g.beginPath(); g.arc(sx,sy,sr,0,Math.PI*2); g.clip(); g.fillStyle=sun; g.fillRect(sx-sr,sy-sr,sr*2,sr*2);
-    g.fillStyle='#120821'; for(let k=0;k<12;k++){ const yy=sy+sr*.05+k*(sr/9); g.fillRect(sx-sr,yy,sr*2,1+k*.9); } g.restore();
+    g.fillStyle=P.sky[1]; for(let k=0;k<12;k++){ const yy=sy+sr*.05+k*(sr/9); g.fillRect(sx-sr,yy,sr*2,1+k*.9); } g.restore();
     let x=-10; while(x<W+10){ const w=rnd(22,55,R), top=H*.47+rnd(-60,40,R); building(g,x,top,w,['#2a1838','#170d22'],col.m,['#6b5a9a','#9b6bb0'],.03,false); x+=w+rnd(-4,2,R); }
     const tx=W*.24, tw=Math.max(70,W*.2);
     g.fillStyle='#120b1d'; g.beginPath(); g.moveTo(tx,H); g.lineTo(tx,H*.24); g.lineTo(tx+tw*.5,H*.12); g.lineTo(tx+tw,H*.24); g.lineTo(tx+tw,H); g.fill();
     g.fillStyle=rgba(col.y,.85); for(let y=H*.26;y<H;y+=14) g.fillRect(tx+tw*.5-1.5,y,3,7);
     g.fillStyle=rgba(col.c,.5); for(let y=H*.28;y<H;y+=22){ g.fillRect(tx+8,y,tw*.3,2); g.fillRect(tx+tw*.62,y+8,tw*.3,2); }
     g.fillStyle=rgba(col.r,.9); g.fillRect(tx+tw*.5-1,H*.08,2,H*.04); beacons.push({bx:tx+tw*.5,by:H*.08});
-    const hz=g.createLinearGradient(0,H*.45,0,H*.7); hz.addColorStop(0,rgba(col.m,0)); hz.addColorStop(.5,rgba(col.m,.16)); hz.addColorStop(1,rgba(col.m,0)); g.fillStyle=hz; g.fillRect(0,0,W,H);
+    const fogA=PM.weather==='fog'?.45:.16, fogC=PM.time==='night'?col.m:P.fog; const hz=g.createLinearGradient(0,H*.4,0,H*.75); hz.addColorStop(0,rgba(fogC,0)); hz.addColorStop(.5,rgba(fogC,fogA)); hz.addColorStop(1,rgba(fogC,0)); g.fillStyle=hz; g.fillRect(0,0,W,H);
     x=-20; while(x<W+20){ const w=rnd(40,85,R), top=H*.55+rnd(-90,60,R); const b=building(g,x,top,w,['#191226','#0c0914'],col.c,[col.c,'#ffd27a','#8fa8ff'],.07,false); if(b) beacons.push(b);
       if(R()<.4) signs.push(makeSign(x+rnd(4,w-24,R),top+rnd(26,120,R),11+R()*4,false)); x+=w+rnd(-6,4,R); }
     bgC.beacons=beacons;
@@ -614,7 +661,7 @@ city = (()=>{
     cars.forEach((c,i)=>{ if(live) c.x+=c.v; ctx.fillStyle=c.c; ctx.shadowColor=c.c; ctx.shadowBlur=8; ctx.fillRect(c.x,c.y,9*c.s,2*c.s); ctx.shadowBlur=0;
       const tl=Math.abs(c.v*30), hx=c.v>0?c.x:c.x+9*c.s, ex=c.v>0?hx-tl:hx+tl; const tr=ctx.createLinearGradient(hx,0,ex,0); tr.addColorStop(0,rgba(c.c,.5)); tr.addColorStop(1,rgba(c.c,0)); ctx.fillStyle=tr; ctx.fillRect(Math.min(hx,ex),c.y+.5,tl,1);
       if(c.x<-60||c.x>W+60) cars[i]=newCar(false); });
-    signs.forEach(s=>{ if(live&&s.flick&&now>s.next){ s.on=Math.random()<.82; s.next=now+(s.on?rnd(400,3500):rnd(50,180)); } if(!s.on) return; ctx.drawImage(s.img,s.x,s.y,s.w,s.h);
+    signs.forEach(s=>{ if(live&&s.flick&&now>s.next){ s.on=Math.random()<.82; s.next=now+(s.on?rnd(400,3500):rnd(50,180)); } if(!s.on) return; ctx.globalAlpha=P.neon; ctx.drawImage(s.img,s.x,s.y,s.w,s.h); ctx.globalAlpha=1;
       if(s.broke){ if(live&&now>s.dn){ s.dead=Math.random()<.85; s.dn=now+(s.dead?rnd(800,4000):rnd(40,120)); } if(s.dead){ ctx.fillStyle='rgba(8,6,14,.88)'; ctx.fillRect(s.x+s.bx,s.y+s.by,s.bw,s.bh); } } });
     ctx.drawImage(fgC,0,0,W,H);
     ads.forEach((a,i)=>{ const hue=live?(Math.sin(T*.6+i*2)+1)/2:.5; const c1=i?col.c:col.y, c2=i?col.m:col.r;
@@ -632,11 +679,17 @@ city = (()=>{
     // low smog band drifting across
     const sx=((now/80)%(W*2))-W; const smog=ctx.createLinearGradient(0,H*.72,0,H*.95); smog.addColorStop(0,'rgba(120,90,110,0)'); smog.addColorStop(.5,'rgba(120,90,110,.10)'); smog.addColorStop(1,'rgba(120,90,110,0)');
     ctx.fillStyle=smog; ctx.fillRect(0,H*.72,W,H*.23);
-    if(cfg.rain){ ctx.lineWidth=1; ctx.strokeStyle='rgba(185,200,215,.26)'; ctx.beginPath();
+    const wxL=cfg.rain?PM.weather:'off';
+    if(wxL==='snow'){ if(!flakes.length) flakes=Array.from({length:Math.round(W*H/3000)},()=>({x:rnd(0,W),y:rnd(0,H),r:rnd(.8,2.6),v:rnd(.6,1.8),p:rnd(0,6)}));
+      ctx.fillStyle='rgba(255,255,255,.8)'; flakes.forEach(f=>{ if(live){ f.y+=f.v; f.x+=Math.sin(now/900+f.p)*.5; if(f.y>H){f.y=-5;f.x=rnd(0,W);} } ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,7); ctx.fill(); }); }
+    if(wxL==='fog'){ const fg=ctx.createLinearGradient(0,H*.35,0,H); fg.addColorStop(0,rgba(P.fog,0)); fg.addColorStop(.5,rgba(P.fog,.28)); fg.addColorStop(1,rgba(P.fog,.12)); ctx.fillStyle=fg; ctx.fillRect(0,0,W,H); }
+    if(wxL==='storm' && live){ if(now>bolt+rnd(5000,12000)&&Math.random()<.01){ bolt=now; } if(now-bolt<160){ ctx.fillStyle='rgba(210,225,255,'+(.25-(now-bolt)/700)+')'; ctx.fillRect(0,0,W,H);
+      ctx.save(); ctx.strokeStyle='rgba(235,242,255,.9)'; ctx.shadowColor='#bcd4ff'; ctx.shadowBlur=20; ctx.lineWidth=2; ctx.beginPath(); let bx=W*(.3+(bolt%400)/1000), by=0; ctx.moveTo(bx,by); while(by<H*.4){ bx+=Math.sin(by*13+bolt)*30; by+=40; ctx.lineTo(bx,by);} ctx.stroke(); ctx.restore(); } }
+    if(wxL==='rain'||wxL==='storm'){ ctx.lineWidth=1; ctx.strokeStyle='rgba(185,200,215,.26)'; ctx.beginPath();
       drops.forEach(d=>{ ctx.moveTo(d.x,d.y); ctx.lineTo(d.x-d.l*.16,d.y+d.l); if(live){ d.y+=d.v; d.x-=d.v*.16; if(d.y>H){ d.y=-30; d.x=rnd(0,W+40);} } }); ctx.stroke(); }
     if(now<flashT){ ctx.save(); for(let k=0;k<3;k++){ const yy=rnd(0,H-24), sh=rnd(-16,16); ctx.drawImage(cv,0,yy*dpr,W*dpr,20*dpr,sh,yy,W,20); ctx.fillStyle=rgba(k?col.c:col.r,.22); ctx.fillRect(0,yy,W,rnd(2,6)); } ctx.restore(); }
     const dm=ctx.createLinearGradient(0,0,0,H); dm.addColorStop(0,'rgba(6,5,10,.55)'); dm.addColorStop(.3,'rgba(6,5,10,.25)'); dm.addColorStop(.62,'rgba(6,5,10,.18)'); dm.addColorStop(1,'rgba(6,5,10,.6)'); ctx.fillStyle=dm; ctx.fillRect(0,0,W,H);
-    if(!cfg.city && !cfg.rain && now>flashT) running=false;
+    if(!cfg.city && (!cfg.rain||PM.weather==='clear'||PM.weather==='fog') && now>flashT) running=false;
   }
   function loop(){ const my=++gen; last=0; const f=now=>{ if(!running||my!==gen) return; requestAnimationFrame(f); frame(now); }; requestAnimationFrame(f); }
   function run(on){ running=on; if(on) loop(); }
@@ -663,7 +716,7 @@ insetsFrom(A.insets());
 const go=()=>{
   applyCfg(); loadApps(); onBattery(A.battery());
   tickClock(); setInterval(tickClock,1000);
-  news(); intel(); city.start(); boot(); setTimeout(glitchLoop,3000);
+  news(); intel(); city.start(); moodCheck(true); boot(); setTimeout(glitchLoop,3000);
 };
 // wait for the bundled fonts so the canvas signs render in the right face
 (document.fonts&&document.fonts.load ? Promise.all(['700 20px Rajdhani','900 20px Orbitron','14px "Share Tech Mono"'].map(f=>document.fonts.load(f))).catch(()=>{}) : Promise.resolve()).then(go);
