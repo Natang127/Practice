@@ -195,12 +195,12 @@ class MainActivity : AppCompatActivity() {
         }
         home.addView(pinnedGrid, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(28) })
 
-        val hint = TextView(this).apply {
+        val swipeHint = TextView(this).apply {
             text = "swipe up for apps  ·  long-press for settings"
             setTextColor(0x99FFFFFF.toInt()); textSize = 12f; gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, dp(10))
         }
-        home.addView(hint)
+        home.addView(swipeHint)
 
         dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
