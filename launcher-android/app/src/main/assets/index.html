@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SMAC//OS</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: street-level neon HUD, loud and angular
+   IDEA: the phone is a cyberdeck jacked into a rainy megacity
+   PICTURE: live canvas city — towers, signs, rain, flying cars
+   COLOUR: deep night + one hard accent (yellow by default), cyan and red support
+   LAYOUT: HUD top, clock, intel panels, quickhack grid, dock bottom */
+:root{--y:#FCEE0A;--c:#00F0FF;--r:#FF003C;--bg:#07060B;--panel:#0E0D16E6;--ink:#E8F6FF;--dim:#7C8AA0;--top:24px;--bot:16px;
+  --hud:"Rajdhani","Roboto Condensed",sans-serif;--mono:"Share Tech Mono",ui-monospace,monospace}
+[data-theme=corpo]{--y:#FF2A3D;--c:#F2F2F2;--r:#FFB000}
+[data-theme=netrun]{--y:#00F0FF;--c:#FF2BD6;--r:#FCEE0A}
+[data-theme=nomad]{--y:#FF9E1B;--c:#3DFFC5;--r:#FF3B30}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:600 16px/1.3 var(--hud);letter-spacing:.04em}
+button,input{font:inherit;color:inherit;background:none;border:0;letter-spacing:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#city{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:repeating-linear-gradient(0deg,#0000 0 2px,#00000038 2px 3px),radial-gradient(120% 90% at 50% 40%,#0000 55%,#000c 100%)}
+.fx.off{background:radial-gradient(120% 90% at 50% 40%,#0000 55%,#000c 100%)}
+</style>
+<canvas id="city"></canvas>
+<div class="fx" id="fx"></div>
+
+<style>
+#home{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;padding:calc(var(--top) + 6px) 16px calc(var(--bot) + 10px)}
+.bar{display:flex;align-items:center;gap:10px;font:13px var(--mono);color:var(--y);text-transform:uppercase}
+.bar .sp{flex:1;height:1px;background:linear-gradient(90deg,var(--y),#0000)}
+.cell{display:flex;gap:2px;align-items:center}
+.cell i{width:5px;height:12px;background:var(--y);opacity:.2;transform:skewX(-18deg)}
+.cell i.on{opacity:1}
+.cell.low i.on{background:var(--r)}
+.clock{margin-top:14px;position:relative;text-align:left;padding:0;font:700 92px/0.9 var(--hud);letter-spacing:-.02em;color:var(--ink);text-shadow:0 0 18px #ffffff30}
+.clock small{font-size:30px;color:var(--y);margin-left:6px;letter-spacing:0}
+.glitch{position:relative;display:inline-block}
+.glitch::before,.glitch::after{content:attr(data-t);position:absolute;inset:0;opacity:0;pointer-events:none}
+.glitch.go::before{opacity:.85;color:var(--r);animation:g1 .35s steps(2) 1;transform:translate(-4px,0)}
+.glitch.go::after{opacity:.85;color:var(--c);animation:g2 .35s steps(2) 1;transform:translate(4px,0)}
+@keyframes g1{0%{clip-path:inset(10% 0 60% 0)}50%{clip-path:inset(55% 0 10% 0)}100%{clip-path:inset(30% 0 40% 0)}}
+@keyframes g2{0%{clip-path:inset(60% 0 5% 0)}50%{clip-path:inset(5% 0 70% 0)}100%{clip-path:inset(40% 0 30% 0)}}
+.date{font:15px var(--mono);color:var(--y);margin-top:8px;text-transform:uppercase;display:flex;flex-wrap:wrap;gap:4px 12px}
+.date span{color:var(--c)}
+</style>
+<div id="home">
+  <div class="bar"><span id="handle">SMAC//OS</span><span class="sp"></span><span id="batPct">--%</span><span class="cell" id="cell"></span></div>
+  <button class="clock" id="clockBtn" aria-label="Alarms"><span class="glitch" id="clock" data-t="00:00">00:00</span><small id="ampm"></small></button>
+  <div class="date"><button id="dateBtn">--</button><span id="loc">PUEBLO // SECTOR 07</span></div>
+
+<style>
+.intel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:16px}
+.frame{background:var(--y);padding:1.5px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.frame>.in{background:var(--panel);clip-path:inherit;padding:10px 12px;height:100%;backdrop-filter:blur(3px)}
+.frame.c{background:var(--c)}
+.k{font:11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.12em}
+.v{font:700 26px/1.05 var(--hud);color:var(--ink);white-space:nowrap}
+.v em{font-style:normal;font-size:15px;color:var(--y);margin-left:4px}
+.frame.c .v em{color:var(--c)}
+.s{font:12px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ticker{margin-top:10px;overflow:hidden;white-space:nowrap;font:13px var(--mono);color:var(--ink);border-block:1px solid #ffffff1f;padding:6px 0;position:relative}
+.ticker b{color:var(--bg);background:var(--r);padding:1px 6px;margin-right:10px;position:relative;z-index:1}
+.ticker .run{display:inline-block;animation:tick 70s linear infinite;padding-left:12px}
+@keyframes tick{to{transform:translateX(-50%)}}
+</style>
+  <div class="intel">
+    <button class="frame" id="atmosBtn"><div class="in"><div class="k">Atmos // Pueblo</div><div class="v" id="temp">--°<em>F</em></div><div class="s" id="wx">Scanning…</div></div></button>
+    <button class="frame c" id="snowBtn"><div class="in"><div class="k">Ice // Monarch</div><div class="v" id="snow">--<em>in / 3d</em></div><div class="s" id="snowS">Scanning…</div></div></button>
+  </div>
+  <div class="ticker"><b>NEWS</b><span class="run" id="news"></span></div>
+
+<style>
+.sec{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font:12px var(--mono);color:var(--y);text-transform:uppercase;letter-spacing:.14em}
+.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--y),#0000)}
+#pins{flex:1;display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:10px;align-content:start;overflow-y:auto;scrollbar-width:none}
+#pins::-webkit-scrollbar{display:none}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0}
+.ico{width:58px;height:58px;position:relative;background:var(--y);padding:1.5px;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.ico>div{width:100%;height:100%;background:#0d0c14;clip-path:inherit;display:grid;place-items:center}
+.ico img{width:40px;height:40px}
+.fb{font:700 24px var(--hud);color:var(--y)}
+body.tint .ico img{filter:grayscale(1) sepia(1) saturate(6) hue-rotate(var(--hue,10deg)) brightness(1.05) drop-shadow(0 0 4px var(--y))}
+body.mono .ico img{filter:grayscale(1) contrast(1.4) brightness(1.15)}
+.tile .l{font:700 12px/1.1 var(--hud);text-transform:uppercase;letter-spacing:.06em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.tile .n{font:9px var(--mono);color:var(--dim);margin-top:-4px}
+.tile:active .ico{background:var(--c);transform:scale(.94)}
+.empty{grid-column:1/-1;font:13px var(--mono);color:var(--dim);border:1px dashed #ffffff30;padding:14px;text-align:center}
+#dock{display:flex;gap:8px;justify-content:space-around;padding:10px 8px;margin-top:8px;background:linear-gradient(90deg,#0000,#0e0d16ee 12%,#0e0d16ee 88%,#0000);border-top:1px solid var(--y);position:relative}
+#dock::before{content:"";position:absolute;left:12%;top:-4px;width:46px;height:4px;background:var(--y)}
+#dock .ico{width:54px;height:54px}
+.hint{text-align:center;font:11px var(--mono);color:var(--dim);margin-top:8px;letter-spacing:.18em;animation:blink 2.4s infinite}
+@keyframes blink{50%{opacity:.35}}
+</style>
+  <div class="sec">Quickhacks <span id="pinCount" style="color:var(--dim)"></span></div>
+  <div id="pins"></div>
+  <div class="hint">▲ SWIPE // ACCESS DATABASE ▲</div>
+  <div id="dock"></div>
+</div>
+
+<style>
+#db{position:fixed;inset:0;z-index:5;background:#07060B;display:flex;flex-direction:column;padding:calc(var(--top) + 8px) 0 var(--bot);transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+#db.open{transform:none;visibility:visible}
+.dbh{padding:0 16px;display:flex;align-items:baseline;gap:10px}
+.dbh h2{margin:0;font:700 28px var(--hud);color:var(--y);text-transform:uppercase;letter-spacing:.06em}
+.dbh span{font:12px var(--mono);color:var(--dim)}
+.q{margin:10px 16px 6px;display:flex;align-items:center;gap:8px;border:1.5px solid var(--y);padding:0 12px;height:48px;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+.q b{color:var(--y);font:18px var(--mono)}
+.q input{flex:1;height:100%;outline:0;font:18px var(--mono);color:var(--ink);text-transform:uppercase;user-select:text;-webkit-user-select:text}
+.q input::placeholder{color:#7c8aa088}
+.dbw{flex:1;display:flex;min-height:0}
+#list{flex:1;overflow-y:auto;padding:0 6px 20px 16px;scrollbar-width:none}
+#list::-webkit-scrollbar{display:none}
+.lh{font:12px var(--mono);color:var(--r);padding:12px 0 4px;letter-spacing:.2em}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:6px 8px 6px 0;text-align:left;border-bottom:1px solid #ffffff10}
+.row .ico{width:44px;height:44px;flex:none}
+.row .ico img{width:30px;height:30px}
+.row .t{flex:1;overflow:hidden}
+.row .t b{display:block;font:700 17px var(--hud);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t i{display:block;font:normal 11px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .x{font:11px var(--mono);color:var(--y);white-space:nowrap}
+.row.hid{opacity:.4}
+.row:active{background:#ffffff12}
+#az{width:26px;display:flex;flex-direction:column;justify-content:space-between;padding:4px 0 20px;font:11px var(--mono);color:var(--dim);text-align:center;touch-action:none}
+#az b{font-weight:400}
+#az b.hot{color:var(--y)}
+.web{margin:6px 16px;padding:12px;border:1px dashed var(--c);color:var(--c);font:14px var(--mono);text-align:left;width:calc(100% - 32px)}
+</style>
+<div id="db" aria-label="App database">
+  <div class="dbh"><h2 class="glitch" data-t="Database" id="dbTitle">Database</h2><span id="dbCount"></span></div>
+  <label class="q"><b>&gt;</b><input id="q" placeholder="QUERY_" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></label>
+  <div class="dbw"><div id="list"></div><div id="az"></div></div>
+</div>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:8;background:#0B0A12;border-top:2px solid var(--y);padding:16px 16px calc(var(--bot) + 16px);transform:translateY(110%);transition:transform .2s;max-height:85vh;overflow-y:auto}
+.sheet.open{transform:none}
+.scrim{position:fixed;inset:0;z-index:7;background:#000a;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet h3{margin:0 0 2px;font:700 22px var(--hud);color:var(--y);text-transform:uppercase}
+.sheet .sub{font:12px var(--mono);color:var(--dim);margin-bottom:12px;overflow-wrap:anywhere}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.opt{min-height:48px;padding:10px 12px;text-align:left;border:1px solid #ffffff26;font:700 15px var(--hud);text-transform:uppercase;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
+.opt:active,.opt.on{border-color:var(--y);color:var(--y);background:#ffffff08}
+.opt.bad{color:var(--r);border-color:#ff003c66}
+.opt small{display:block;font:11px var(--mono);color:var(--dim);text-transform:none;letter-spacing:.02em}
+.cfg{margin-top:14px}
+.cfg .k{margin-bottom:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;min-height:44px;padding:0 10px;border:1px solid #ffffff26;font:700 14px var(--hud);text-transform:uppercase}
+.seg button.on{border-color:var(--y);color:var(--bg);background:var(--y)}
+.field{width:100%;height:46px;border:1px solid var(--y);padding:0 12px;font:16px var(--mono);text-transform:uppercase;outline:0;user-select:text;-webkit-user-select:text}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"></div>
+
+<style>
+#boot{position:fixed;inset:0;z-index:20;background:#050409;padding:calc(var(--top) + 30px) 22px;font:14px/1.7 var(--mono);color:var(--y);transition:opacity .3s}
+#boot.done{opacity:0;pointer-events:none}
+#boot .big{font:700 44px var(--hud);color:var(--ink);margin-bottom:14px;letter-spacing:.04em}
+#boot .ok{color:var(--c)}
+#boot .bar2{height:6px;background:#ffffff14;margin-top:16px;overflow:hidden}
+#boot .bar2 i{display:block;height:100%;width:0;background:var(--y);transition:width 1.4s linear}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(var(--bot) + 90px);z-index:30;background:var(--r);color:#fff;font:14px var(--mono);padding:10px 12px;transform:translateY(20px);opacity:0;transition:.2s;pointer-events:none}
+#toast.on{transform:none;opacity:1}
+</style>
+<div id="boot"><div class="big glitch go" data-t="SMAC//OS">SMAC//OS</div><div id="bootLines"></div><div class="bar2"><i id="bootBar"></i></div></div>
+<div id="toast"></div>
+
+<script>
+{
+const A = window.Android || {
+  // browser preview stand-in so the page still runs outside the phone
+  apps:()=>JSON.stringify(["Phone","Messages","Chrome","Camera","Spotify","Instagram","YouTube","Claude","Pleco","Settings","Discord","Snapchat","Roblox","Gmail","Maps","Photos","PowderCast","Calculator","Clock","Calendar"].map((l,i)=>({label:l,pkg:'demo.'+l.toLowerCase(),cls:'Main'}))),
+  battery:()=>JSON.stringify({level:73,charging:false}), insets:()=>'{"top":24,"bottom":16}',
+  launch:()=>true, appInfo(){}, uninstall(){}, open:()=>true, web(){}, notifications(){}, buzz(){}
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {get(k,d){try{const v=localStorage.getItem('smac.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('smac.'+k,JSON.stringify(v))}catch(e){}}};
+const cfg = Object.assign({theme:'street',icons:'tint',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true}, LS.get('cfg',{}));
+const saveCfg = () => LS.set('cfg',cfg);
+let apps=[], pinned=LS.get('pinned',null), dock=LS.get('dock',null), hidden=LS.get('hidden',[]), usage=LS.get('usage',{});
+const key = a => a.pkg+'/'+a.cls;
+const iconUrl = a => '/icon/'+encodeURIComponent(a.pkg)+'/'+encodeURIComponent(a.cls)+'.png';
+const byKey = k => apps.find(a=>key(a)===k);
+const buzz = s => { try{A.buzz(!!s)}catch(e){} };
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),1800); }
+
+/* ---------- theme / settings ---------- */
+function applyCfg(){
+  document.documentElement.dataset.theme = cfg.theme==='street'?'':cfg.theme;
+  document.body.classList.toggle('tint',cfg.icons==='tint');
+  document.body.classList.toggle('mono',cfg.icons==='mono');
+  const hue={street:'10deg',corpo:'-40deg',netrun:'140deg',nomad:'-10deg'}[cfg.theme];
+  document.body.style.setProperty('--hue',hue);
+  document.body.style.setProperty('--cols',cfg.cols);
+  $('#fx').classList.toggle('off',!cfg.scan);
+  $('#handle').textContent = 'SMAC//OS · '+(cfg.handle||'RUNNER');
+  if(typeof city!=='undefined'){ city.restyle(); city.run(!document.hidden); }
+}
+function insetsFrom(j){ try{const o=typeof j==='string'?JSON.parse(j):j; document.documentElement.style.setProperty('--top',Math.max(24,o.top)+'px'); document.documentElement.style.setProperty('--bot',Math.max(12,o.bottom)+'px');}catch(e){} }
+window.onInsets = insetsFrom;
+
+/* ---------- clock / battery ---------- */
+function tickClock(){
+  const d=new Date(); let h=d.getHours(); const m=String(d.getMinutes()).padStart(2,'0');
+  const ap=h>=12?'PM':'AM'; h=h%12||12;
+  const t=h+':'+m; const c=$('#clock'); if(c.textContent!==t){c.textContent=t;c.dataset.t=t;}
+  $('#ampm').textContent=ap;
+  $('#dateBtn').textContent = d.toLocaleDateString('en-US',{weekday:'short'}).toUpperCase()+' // '+d.toLocaleDateString('en-US',{month:'short',day:'2-digit'}).toUpperCase()+' // '+d.getFullYear();
+}
+window.onBattery = o => {
+  if(typeof o==='string') o=JSON.parse(o);
+  const lvl=o.level; if(lvl<0) return;
+  $('#batPct').textContent=(o.charging?'⚡':'')+lvl+'%';
+  const on=Math.ceil(lvl/10); $('#cell').className='cell'+(lvl<=20?' low':'');
+  $('#cell').innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<on?'on':''}"></i>`).join('');
+};
+
+/* ---------- glitch scheduler ---------- */
+function glitchLoop(){
+  const lvl={off:0,low:1,high:3}[cfg.glitch]||0;
+  if(lvl && !document.hidden){
+    const els=[$('#clock'),$('#dbTitle')];
+    const el=els[Math.random()<.8?0:1]; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+    if(lvl>1 && Math.random()<.5) city.flash();
+  }
+  setTimeout(glitchLoop, lvl? (lvl>1? 1800+Math.random()*2500 : 5000+Math.random()*6000) : 4000);
+}
+
+/* ---------- intel: weather + Monarch snow ---------- */
+const WXN = c => c===0?'CLEAR SKY':c<=2?'PARTLY CLOUDED':c===3?'OVERCAST':c<=48?'FOG':c<=67?'RAIN':c<=77?'SNOWFALL':c<=82?'SHOWERS':c<=86?'SNOW SHOWERS':'STORM CELL';
+async function intel(force){
+  const cache=LS.get('intel',null);
+  if(cache) showIntel(cache);
+  if(!force && cache && Date.now()-cache.t<30*60000) return;
+  try{
+    const u='https://api.open-meteo.com/v1/forecast?latitude=38.25,38.512&longitude=-104.61,-106.332&elevation=1430,3444&current=temperature_2m,wind_speed_10m,weather_code&daily=snowfall_sum&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FDenver&forecast_days=4';
+    const r=await fetch(u); if(!r.ok) throw 0; const j=await r.json();
+    const p=j[0], m=j[1];
+    const d={t:Date.now(),temp:p.current.temperature_2m,wind:p.current.wind_speed_10m,code:p.current.weather_code,
+      snow:m.daily.snowfall_sum.slice(0,3).reduce((a,b)=>a+(b||0),0), snowDays:m.daily.snowfall_sum.slice(0,4), mtemp:m.current.temperature_2m};
+    LS.set('intel',d); showIntel(d);
+  }catch(e){ if(!cache){$('#wx').textContent='NO SIGNAL';$('#snowS').textContent='NO SIGNAL';} }
+}
+function showIntel(d){
+  $('#temp').innerHTML=Math.round(d.temp)+'°<em>F</em>';
+  $('#wx').textContent=WXN(d.code)+' · '+Math.round(d.wind)+' MPH';
+  $('#snow').innerHTML=(d.snow>=10?Math.round(d.snow):d.snow.toFixed(1))+'<em>in / 3d</em>';
+  const best=d.snowDays.indexOf(Math.max(...d.snowDays));
+  $('#snowS').textContent = d.snow<0.3 ? 'DRY // '+Math.round(d.mtemp)+'°F UP TOP' : (d.snow>=6?'POWDER ALERT // ':'PEAK ')+['TODAY','TMRW','+2D','+3D'][best]+' · '+Math.round(d.mtemp)+'°F';
+}
+
+/* ---------- news ticker (all made up, all for fun) ---------- */
+const NEWS=['PUEBLO CHILE HARVEST BREAKS RECORD, ENTIRE SECTOR SMELLS ROASTED','MONARCH LIFT OPS REPORT "FRESH POW, LOW LINES" — LOCALS SUSPICIOUS',
+ 'SMAC ORE DEPOSIT FOUND BENEATH RIVERWALK, PRICES SPIKE 400%','SALIDA PARKING LOT REPORTS RECORD NUMBER OF PEOPLE SLEEPING IN CARS',
+ 'NETRUNNER SOLVES SWANSON PROBLEM 7 IN UNDER A MINUTE, CROWD STUNNED','FLYING CAR TRAFFIC ON I-25 BACKED UP TO COLORADO SPRINGS',
+ 'LOCAL TUTOR DEPLOYS QUADRATIC FORMULA, TEENS CALL IT "KINDA FIRE"','WEATHER GRID: CHANCE OF NEON DRIZZLE AFTER MIDNIGHT',
+ 'CORPO TOWER ADDS 40 MORE FLOORS, STILL NO GOOD PIZZA ON TOP','BREAKING: SNOWFLAKE LEADERBOARD ENTERS DAY 900 OF NONSTOP GRIND',
+ 'STEEL CITY FOUNDRIES GO FULL CHROME, SKYLINE GLOWS ORANGE','REMINDER: BACK UP YOUR CYBERDECK BEFORE TRAVELING'];
+function news(){ const s=NEWS.sort(()=>Math.random()-.5).join('   ◆   '); $('#news').textContent=s+'   ◆   '+s; }
+
+/* ---------- apps ---------- */
+function loadApps(){
+  try{ apps=JSON.parse(A.apps()).sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'})); }catch(e){ apps=[]; }
+  if(!pinned||!dock){
+    const f=(...w)=>{const a=apps.find(a=>w.some(x=>a.label.toLowerCase()===x.toLowerCase()));return a?key(a):null};
+    dock = [f('Phone'),f('Messages'),f('Chrome','Internet','Samsung Internet'),f('Camera')].filter(Boolean);
+    pinned = [f('Claude'),f('PowderCast'),f('Pleco'),f('Spotify'),f('Instagram'),f('YouTube'),f('Roblox'),f('Settings')].filter(Boolean);
+    LS.set('dock',dock); LS.set('pinned',pinned);
+  }
+  renderHome(); renderDb();
+}
+window.onAppsChanged = loadApps;
+function tileHtml(a,i,where){
+  return `<button class="tile" data-k="${esc(key(a))}" data-w="${where}"><div class="ico"><div><img loading="lazy" src="${esc(iconUrl(a))}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'fb',textContent:this.closest('[data-k]').querySelector('.l,.t b')?.textContent?.[0]||'?'}))"></div></div>${where==='dock'?'':`<span class="l">${esc(a.label)}</span><span class="n">0x${(i+1).toString(16).toUpperCase().padStart(2,'0')}</span>`}</button>`;
+}
+function renderHome(){
+  const p=pinned.map(byKey).filter(Boolean);
+  $('#pins').innerHTML = p.length? p.map((a,i)=>tileHtml(a,i,'pin')).join('') : '<div class="empty">NO QUICKHACKS SLOTTED.<br>SWIPE UP, HOLD AN APP, PICK "SLOT TO HOME".</div>';
+  $('#pinCount').textContent='['+p.length+']';
+  const d=dock.map(byKey).filter(Boolean);
+  $('#dock').innerHTML = d.length? d.map((a,i)=>tileHtml(a,i,'dock')).join('') : '<div class="k" style="padding:16px">HOLD AN APP → DOCK IT</div>';
+}
+function initials(s){return s.split(/[\s\-_.]+/).filter(Boolean).map(w=>w[0]).join('').toLowerCase()}
+let showHidden=false;
+function renderDb(){
+  const q=$('#q').value.trim().toLowerCase();
+  let list=apps.filter(a=>showHidden||!hidden.includes(key(a)));
+  if(q) list=list.filter(a=>a.label.toLowerCase().includes(q)||initials(a.label).startsWith(q)).sort((a,b)=>(a.label.toLowerCase().startsWith(q)?0:1)-(b.label.toLowerCase().startsWith(q)?0:1));
+  $('#dbCount').textContent=list.length+' ENTRIES';
+  let html='', last='';
+  list.forEach(a=>{
+    const L=q?'':(/[a-z]/i.test(a.label[0])?a.label[0].toUpperCase():'#');
+    if(L&&L!==last){ html+=`<div class="lh" id="L-${L==='#'?'num':L}">${L} //</div>`; last=L; }
+    const u=usage[key(a)]||0;
+    html+=`<button class="row${hidden.includes(key(a))?' hid':''}" data-k="${esc(key(a))}" data-w="db"><div class="ico"><div><img loading="lazy" src="${esc(iconUrl(a))}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('b'),{className:'fb',textContent:this.closest('[data-k]').querySelector('.l,.t b')?.textContent?.[0]||'?'}))"></div></div><div class="t"><b>${esc(a.label)}</b><i>${esc(a.pkg)}</i></div>${u?`<span class="x">×${u}</span>`:''}</button>`;
+  });
+  if(q) html+=`<button class="web" data-web="1">&gt; NET SEARCH: "${esc($('#q').value.trim())}"</button>`;
+  if(!list.length&&!q) html='<div class="empty">DATABASE EMPTY</div>';
+  $('#list').innerHTML=html;
+  const letters=[...new Set(list.map(a=>/[a-z]/i.test(a.label[0])?a.label[0].toUpperCase():'#'))];
+  $('#az').innerHTML=q?'':letters.map(l=>`<b data-l="${l==='#'?'num':l}">${l}</b>`).join('');
+}
+function launch(k){
+  const a=byKey(k); if(!a) return;
+  buzz(false);
+  usage[k]=(usage[k]||0)+1; LS.set('usage',usage);
+  if(!A.launch(a.pkg,a.cls)) toast('ERR // COULD NOT JACK INTO '+a.label.toUpperCase());
+  if(dbOpen) setTimeout(closeDb,350);
+}
+
+/* ---------- drawer ---------- */
+let dbOpen=false;
+function openDb(){ if(dbOpen) return; dbOpen=true; $('#q').value=''; renderDb(); $('#db').classList.add('open'); $('#list').scrollTop=0; buzz(false); }
+function closeDb(){ if(!dbOpen) return; dbOpen=false; $('#q').blur(); $('#db').classList.remove('open'); }
+$('#q').addEventListener('input',renderDb);
+$('#q').addEventListener('keydown',e=>{ if(e.key==='Enter'){ const f=$('#list .row'); if(f) launch(f.dataset.k); else if($('#q').value.trim()){A.web($('#q').value.trim()); closeDb();} } });
+const az=$('#az');
+function azPick(e){ const t=e.touches?e.touches[0]:e; const el=document.elementFromPoint(t.clientX,t.clientY); if(el&&el.dataset&&el.dataset.l){ const h=document.getElementById('L-'+el.dataset.l); if(h){$('#list').scrollTop=h.offsetTop-$('#list').offsetTop; az.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot')); el.classList.add('hot');} } }
+az.addEventListener('touchstart',e=>{azPick(e);e.preventDefault()},{passive:false});
+az.addEventListener('touchmove',e=>{azPick(e);e.preventDefault()},{passive:false});
+az.addEventListener('touchend',()=>az.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot')));
+
+/* ---------- sheets ---------- */
+let sheetOpen=false;
+function openSheet(html){ $('#sheet').innerHTML=html; $('#sheet').classList.add('open'); $('#scrim').classList.add('open'); sheetOpen=true; buzz(true); }
+function closeSheet(){ $('#sheet').classList.remove('open'); $('#scrim').classList.remove('open'); sheetOpen=false; }
+function appSheet(k,where){
+  const a=byKey(k); if(!a) return;
+  const P=pinned.includes(k), D=dock.includes(k), H=hidden.includes(k), i=pinned.indexOf(k);
+  const o=[];
+  o.push(P?['unpin','Unslot from home']:['pin','Slot to home']);
+  if(D) o.push(['undock','Remove from dock']); else if(dock.length<5) o.push(['dock','Add to dock']);
+  if(where==='pin'&&i>0) o.push(['left','Move ◀']);
+  if(where==='pin'&&i<pinned.length-1) o.push(['right','Move ▶']);
+  if(where==='db') o.push(H?['unhide','Unhide']:['hide','Hide entry']);
+  o.push(['info','App info']); o.push(['del','Uninstall','bad']);
+  openSheet(`<h3>${esc(a.label)}</h3><div class="sub">${esc(a.pkg)} · USED ×${usage[k]||0}</div><div class="opts">${o.map(([id,l,c])=>`<button class="opt ${c||''}" data-act="${id}" data-k="${esc(k)}">${l}</button>`).join('')}</div>`);
+}
+function act(id,k){
+  const a=byKey(k);
+  const mv=(d)=>{const i=pinned.indexOf(k),j=i+d; if(j<0||j>=pinned.length)return; [pinned[i],pinned[j]]=[pinned[j],pinned[i]];};
+  switch(id){
+    case 'pin': pinned.push(k); toast('SLOTTED // '+a.label.toUpperCase()); break;
+    case 'unpin': pinned=pinned.filter(x=>x!==k); break;
+    case 'dock': dock.push(k); break;
+    case 'undock': dock=dock.filter(x=>x!==k); break;
+    case 'left': mv(-1); break; case 'right': mv(1); break;
+    case 'hide': hidden.push(k); break;
+    case 'unhide': hidden=hidden.filter(x=>x!==k); break;
+    case 'info': A.appInfo(a.pkg); break;
+    case 'del': A.uninstall(a.pkg); break;
+  }
+  LS.set('pinned',pinned); LS.set('dock',dock); LS.set('hidden',hidden);
+  closeSheet(); renderHome(); renderDb();
+}
+function seg(name,vals,cur){ return `<div class="cfg"><div class="k">${name}</div><div class="seg">${vals.map(([v,l])=>`<button class="${String(v)===String(cur)?'on':''}" data-cfg="${name}" data-v="${v}">${l}</button>`).join('')}</div></div>`; }
+const CFGMAP={'Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Rain':'rain','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
+function sysSheet(){
+  openSheet(`<h3>System config</h3><div class="sub">SMAC//OS v2.0 · ${apps.length} APPS INDEXED</div>
+  <div class="cfg"><div class="k">Runner handle</div><input class="field" id="handleIn" maxlength="18" value="${esc(cfg.handle)}"></div>
+  ${seg('Color scheme',[['street','Street'],['corpo','Corpo'],['netrun','Netrun'],['nomad','Nomad']],cfg.theme)}
+  ${seg('Icon filter',[['tint','Neon'],['mono','Chrome'],['none','Original']],cfg.icons)}
+  ${seg('Glitch',[['off','Off'],['low','Low'],['high','Max']],cfg.glitch)}
+  ${seg('City',[[true,'Live'],[false,'Still']],cfg.city)}
+  ${seg('Rain',[[true,'On'],[false,'Off']],cfg.rain)}
+  ${seg('Scanlines',[[true,'On'],[false,'Off']],cfg.scan)}
+  ${seg('Boot sequence',[[true,'On'],[false,'Off']],cfg.boot)}
+  ${seg('Grid',[[4,'4 wide'],[5,'5 wide']],cfg.cols)}
+  <div class="opts" style="margin-top:16px">
+    <button class="opt" data-sys="hidden">${showHidden?'Conceal hidden':'Show hidden'}<small>apps in database</small></button>
+    <button class="opt" data-sys="home">Set default<small>home app</small></button>
+    <button class="opt" data-sys="wallpaper">Wallpaper<small>for lock screen</small></button>
+    <button class="opt" data-sys="settings">Phone settings<small>system</small></button>
+    <button class="opt" data-sys="reset">Reset layout<small>pins + dock</small></button>
+    <button class="opt" data-sys="rescan">Rescan apps<small>refresh database</small></button>
+  </div>`);
+  $('#handleIn').addEventListener('input',e=>{cfg.handle=e.target.value.toUpperCase().slice(0,18);saveCfg();applyCfg();});
+}
+
+/* ---------- touch: taps, long-press, swipes ---------- */
+let t0=null, lp=null, lpFired=false;
+document.addEventListener('touchstart',e=>{
+  const t=e.touches[0]; t0={x:t.clientX,y:t.clientY,time:Date.now(),target:e.target,listTop:$('#list').scrollTop};
+  lpFired=false; clearTimeout(lp);
+  if(sheetOpen) return;
+  lp=setTimeout(()=>{
+    lpFired=true;
+    const it=t0.target.closest('[data-k]');
+    if(it) appSheet(it.dataset.k,it.dataset.w);
+    else if(!dbOpen && !t0.target.closest('button,input')) sysSheet();
+  },480);
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(!t0) return; const t=e.touches[0];
+  if(Math.abs(t.clientX-t0.x)>10||Math.abs(t.clientY-t0.y)>10) clearTimeout(lp);
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  clearTimeout(lp); if(!t0||sheetOpen) return;
+  const t=e.changedTouches[0], dx=t.clientX-t0.x, dy=t.clientY-t0.y, fast=Date.now()-t0.time<600;
+  if(Math.abs(dy)>70 && Math.abs(dy)>Math.abs(dx)*1.3 && fast){
+    if(!dbOpen){ if(dy<0) openDb(); else if(!t0.target.closest('#pins')||$('#pins').scrollTop===0) A.notifications(); }
+    else if(dy>0 && t0.listTop<=0 && $('#list').scrollTop<=0) closeDb();
+    t0=null; return;
+  }
+  t0=null;
+},{passive:true});
+document.addEventListener('click',e=>{
+  if(lpFired){ lpFired=false; e.preventDefault(); return; }
+  const c=e.target.closest('[data-cfg]');
+  if(c){ const f=CFGMAP[c.dataset.cfg]; let v=c.dataset.v; v=v==='true'?true:v==='false'?false:/^\d+$/.test(v)?+v:v; cfg[f]=v; saveCfg(); applyCfg(); c.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===c)); if(f==='cols') renderHome(); buzz(false); return; }
+  const s=e.target.closest('[data-sys]');
+  if(s){ const v=s.dataset.sys;
+    if(v==='hidden'){showHidden=!showHidden;renderDb();closeSheet();openDb();}
+    else if(v==='reset'){pinned=null;dock=null;localStorage.removeItem('smac.pinned');localStorage.removeItem('smac.dock');closeSheet();loadApps();toast('LAYOUT RESET');}
+    else if(v==='rescan'){closeSheet();loadApps();toast('DATABASE REINDEXED');}
+    else {A.open(v);closeSheet();}
+    return; }
+  if(e.target.closest('#scrim')){ closeSheet(); return; }
+  const ac=e.target.closest('[data-act]'); if(ac){ act(ac.dataset.act,ac.dataset.k); return; }
+  if(e.target.closest('[data-web]')){ A.web($('#q').value.trim()); closeDb(); return; }
+  const k=e.target.closest('[data-k]'); if(k){ launch(k.dataset.k); return; }
+  if(e.target.closest('#clockBtn')) A.open('alarms');
+  else if(e.target.closest('#dateBtn')) A.open('calendar');
+  else if(e.target.closest('#atmosBtn')) intel(true).then(()=>toast('ATMOS RESCANNED'));
+  else if(e.target.closest('#snowBtn')){ const p=apps.find(a=>a.pkg==='com.nathan.powdercast'); if(p) launch(key(p)); else intel(true); }
+  else if(e.target.closest('#batPct,#cell')) A.open('battery');
+});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+window.goBack = () => { if(sheetOpen) closeSheet(); else if(dbOpen) closeDb(); };
+window.goHome = () => { closeSheet(); closeDb(); };
+window.onResumeApp = () => { tickClock(); city.run(true); if(Date.now()-(LS.get('intel',{t:0}).t)>30*60000) intel(); };
+window.onPauseApp = () => { closeSheet(); city.run(false); };
+
+/* ---------- the city ---------- */
+const city = (()=>{
+  const cv=$('#city'), ctx=cv.getContext('2d');
+  let W=0,H=0,dpr=1,layers=[],drops=[],cars=[],signs=[],running=false,last=0,flashT=0,col={},gen=0;
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  function restyle(){ col={y:css('--y'),c:css('--c'),r:css('--r')}; build(); }
+  function build(){
+    dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
+    cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    layers=[]; signs=[];
+    const specs=[{base:H*.62,min:H*.25,max:H*.55,w:[40,90],shade:'#120f22',win:.05,wc:['#2a2f55']},
+                 {base:H*.78,min:H*.35,max:H*.7,w:[50,110],shade:'#0c0a18',win:.10,wc:[col.c,'#ffd27a','#8fa8ff']},
+                 {base:H*1.0,min:H*.45,max:H*.85,w:[70,150],shade:'#07060d',win:.14,wc:[col.y,col.c,'#ffd27a',col.r]}];
+    specs.forEach((s,li)=>{
+      const c=document.createElement('canvas'); c.width=W*dpr; c.height=H*dpr; const g=c.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
+      let x=-20;
+      while(x<W+20){
+        const w=rnd(s.w[0],s.w[1]), top=H-rnd(s.min,s.max)*(li===2?.9:1);
+        g.fillStyle=s.shade; g.fillRect(x,top,w,H-top);
+        if(Math.random()<.5){ g.fillRect(x+w*.35,top-rnd(10,40),w*.3,40); }           // rooftop block
+        if(Math.random()<.35){ g.fillRect(x+w*.5,top-rnd(40,90),2,90); g.fillStyle=col.r; g.fillRect(x+w*.5-1,top-rnd(40,90),4,4); g.fillStyle=s.shade; } // antenna + beacon
+        g.strokeStyle='#ffffff10'; g.lineWidth=1; g.strokeRect(x+.5,top+.5,w-1,H-top);
+        for(let wy=top+8; wy<H-6; wy+=7) for(let wx=x+5; wx<x+w-5; wx+=6){
+          if(Math.random()<s.win){ g.fillStyle=s.wc[(Math.random()*s.wc.length)|0]; g.globalAlpha=rnd(.35,.95); g.fillRect(wx,wy,3,3); g.globalAlpha=1; }
+        }
+        if(li>0 && Math.random()<(li===2?.45:.25)) signs.push(makeSign(x,top,w,li));
+        x+=w+rnd(-6,8);
+      }
+      layers.push(c);
+    });
+    drops=Array.from({length:Math.round(W*H/2600)},()=>({x:rnd(0,W),y:rnd(0,H),l:rnd(8,22),v:rnd(9,17)}));
+    cars=Array.from({length:5},()=>newCar());
+  }
+  const WORDS=['SMAC','24H','HOTEL','ラーメン','酒','BAR','神','NOODLE','電脳','OPEN','CHROME','ネオン','KARAOKE','CLINIC','未来','DRINK'];
+  function makeSign(x,top,w,li){
+    const word=WORDS[(Math.random()*WORDS.length)|0], vert=/[^\x00-\x7F]/.test(word)&&Math.random()<.6;
+    const c=[col.y,col.c,col.r,'#ff3df2'][(Math.random()*4)|0];
+    const fs=li===2?rnd(13,20):rnd(9,13);
+    return {x:x+rnd(4,Math.max(5,w-40)),y:top+rnd(16,Math.min(140,H*.25)),word,vert,c,fs,flick:Math.random()<.3,on:true,next:0};
+  }
+  function newCar(){ const dir=Math.random()<.5?1:-1; return {x:dir>0?-30:W+30,y:rnd(H*.12,H*.45),v:rnd(.6,1.8)*dir,c:Math.random()<.5?col.r:'#ffffff'}; }
+  function sky(){
+    const g=ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#05040a'); g.addColorStop(.45,'#140a24'); g.addColorStop(.75,'#2a0b2e'); g.addColorStop(1,'#07060b');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    const h=ctx.createRadialGradient(W*.7,H*.62,10,W*.7,H*.62,W*.9);       // city glow
+    h.addColorStop(0,col.y+'33'); h.addColorStop(1,'#0000'); ctx.fillStyle=h; ctx.fillRect(0,0,W,H);
+  }
+  function drawSigns(now){
+    signs.forEach(s=>{
+      if(s.flick&&now>s.next){ s.on=Math.random()<.8; s.next=now+(s.on?rnd(300,3000):rnd(40,200)); }
+      if(!s.on) return;
+      ctx.save(); ctx.font=`700 ${s.fs}px "Rajdhani",sans-serif`; ctx.fillStyle=s.c; ctx.shadowColor=s.c; ctx.shadowBlur=14;
+      if(s.vert){ [...s.word].forEach((ch,i)=>ctx.fillText(ch,s.x,s.y+i*(s.fs+2))); }
+      else { ctx.strokeStyle=s.c; ctx.lineWidth=1; const w=ctx.measureText(s.word).width; ctx.strokeRect(s.x-4,s.y-s.fs,w+8,s.fs+6); ctx.fillText(s.word,s.x,s.y); }
+      ctx.restore();
+    });
+  }
+  function loop(){ const my=++gen; last=0; const f=now=>{ if(!running||my!==gen) return; requestAnimationFrame(f); frame(now); }; requestAnimationFrame(f); }
+  function frame(now){
+    if(now-last<33) return; last=now;
+    sky();
+    ctx.drawImage(layers[0],0,0,W,H);
+    const fog=ctx.createLinearGradient(0,H*.45,0,H*.8); fog.addColorStop(0,'#ff2bd600'); fog.addColorStop(1,'#ff2bd61c'); ctx.fillStyle=fog; ctx.fillRect(0,0,W,H);
+    ctx.drawImage(layers[1],0,0,W,H);
+    cars.forEach((c,i)=>{ c.x+=cfg.city?c.v:0; ctx.fillStyle=c.c; ctx.shadowColor=c.c; ctx.shadowBlur=8; ctx.fillRect(c.x,c.y,8,2); ctx.fillRect(c.x+(c.v>0?-14:14),c.y+1,6,1); ctx.shadowBlur=0; if(c.x<-40||c.x>W+40) cars[i]=newCar(); });
+    ctx.drawImage(layers[2],0,0,W,H);
+    drawSigns(cfg.city?now:0);
+    if(cfg.rain){ ctx.strokeStyle='#9fd8ff40'; ctx.lineWidth=1; ctx.beginPath();
+      drops.forEach(d=>{ ctx.moveTo(d.x,d.y); ctx.lineTo(d.x-d.l*.18,d.y+d.l); if(cfg.city){d.y+=d.v; d.x-=d.v*.18; if(d.y>H){d.y=-20;d.x=rnd(0,W+40);}} });
+      ctx.stroke(); }
+    if(now<flashT){ ctx.fillStyle=col.c+'22'; ctx.fillRect(0,rnd(0,H),W,rnd(4,40)); }
+    ctx.fillStyle='#07060b66'; ctx.fillRect(0,0,W,H);   // dim so the HUD reads
+    if(!cfg.city && !cfg.rain){ running=false; }
+  }
+  function run(on){ running=on; if(on) loop(); }
+  addEventListener('resize',()=>{ clearTimeout(build.t); build.t=setTimeout(build,200); });
+  document.addEventListener('visibilitychange',()=>run(!document.hidden));
+  return {restyle, run, start(){ restyle(); run(true); }, flash(){ flashT=performance.now()+120; if(!running) run(true); }};
+})();
+
+/* ---------- boot ---------- */
+function boot(){
+  const b=$('#boot');
+  if(!cfg.boot){ b.classList.add('done'); return; }
+  const L=['> INIT SMAC//OS KERNEL ...','> MOUNTING CYBERDECK ........ <span class="ok">OK</span>','> LINKING NEURAL PORT ........ <span class="ok">OK</span>',
+    '> INDEXING '+apps.length+' PROGRAMS ...... <span class="ok">OK</span>','> SYNCING ATMOS + ICE FEEDS ... <span class="ok">OK</span>','> WELCOME BACK, '+esc(cfg.handle||'RUNNER')+'.'];
+  let i=0; const out=$('#bootLines');
+  requestAnimationFrame(()=>$('#bootBar').style.width='100%');
+  const step=()=>{ if(i<L.length){ out.innerHTML+=L[i++]+'<br>'; setTimeout(step,200);} else setTimeout(()=>b.classList.add('done'),250); };
+  step();
+  b.addEventListener('click',()=>b.classList.add('done'));
+}
+
+/* ---------- go ---------- */
+insetsFrom(A.insets());
+applyCfg();
+loadApps();
+onBattery(A.battery());
+tickClock(); setInterval(tickClock,1000*5);
+news(); intel();
+city.start();
+boot();
+setTimeout(glitchLoop,3000);
+}
+</script>
+</body>
+</html>

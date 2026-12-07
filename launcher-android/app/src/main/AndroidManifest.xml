@@ -9,7 +9,7 @@
         </intent>
     </queries>
     <application
-        android:label="Smac Launcher"
+        android:label="SMAC//OS"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
         android:theme="@style/Theme.Smac">
