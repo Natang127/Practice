@@ -15,7 +15,7 @@
         </intent>
     </queries>
     <application
-        android:label="NEON//DECK"
+        android:label="CYBERPUNK OS"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
         android:theme="@style/Theme.NeonDeck">

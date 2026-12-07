@@ -16,6 +16,12 @@ object LockState {
     fun setPin(c: Context, pin: String) = p(c).edit().putString("pin", sha(pin)).putInt("len", pin.length).apply()
     fun clearPin(c: Context) = p(c).edit().remove("pin").apply()
     fun check(c: Context, pin: String) = p(c).getString("pin", null) == sha(pin)
+    /** First install: code 5556, lock armed. Runs once. */
+    fun firstRun(c: Context) {
+        if (p(c).getBoolean("seeded", false)) return
+        if (!hasPin(c)) setPin(c, "5556")
+        p(c).edit().putBoolean("enabled", true).putBoolean("seeded", true).apply()
+    }
     fun locked(c: Context) = p(c).getBoolean("locked", false)
     fun setLocked(c: Context, on: Boolean) = p(c).edit().putBoolean("locked", on).apply()
 }

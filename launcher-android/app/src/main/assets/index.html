@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>NEON//DECK</title>
+<title>CYBERPUNK OS</title>
 <style>
 /* VOICE: street-level neon HUD — loud, dense, angular, a little dirty
    IDEA: the phone is a cyberdeck jacked into a rain-soaked megacity at 3am
@@ -71,7 +71,7 @@ html:not([data-theme]) body[data-tod=dusk],html[data-theme=''] body[data-tod=dus
 .status .pct{color:var(--ink)}
 </style>
 <div id="home">
-  <div class="status"><span class="tag">NEON//DECK</span><span class="who" id="handle">NATHAN</span><span class="sp"></span><button class="pct" id="batPct">--%</button><button class="cell" id="cell"></button></div>
+  <div class="status"><span class="tag">CYBERPUNK OS</span><span class="who" id="handle">NATHAN</span><span class="sp"></span><button class="pct" id="batPct">--%</button><button class="cell" id="cell"></button></div>
 
 <style>
 .clockrow{margin-top:12px;display:flex;align-items:flex-end;gap:10px;position:relative}
@@ -260,6 +260,7 @@ body.mono .ico img{filter:grayscale(1) contrast(1.5) brightness(1.2)}
 <style>
 #boot{position:fixed;inset:0;z-index:20;background:#050409;padding:calc(var(--top) + 40px) 24px;font:14px/1.8 var(--mono);color:var(--y);transition:opacity .35s}
 #boot.done{opacity:0;pointer-events:none}
+#boot{animation:bootout .3s 3.2s forwards}@keyframes bootout{to{opacity:0;visibility:hidden;pointer-events:none}}
 #boot .big{font:900 46px var(--disp);color:var(--ink);margin-bottom:6px;letter-spacing:.04em;text-shadow:-3px 0 var(--r),3px 0 var(--c)}
 #boot .stripe{margin:0 0 18px}
 #boot .ok{color:var(--c)}
@@ -368,7 +369,7 @@ body.hud-ghost .sect{display:none!important}
 <iframe id="snowView" title="Snow forecast" style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9;display:none;background:#06050A"></iframe>
 <div class="ticks"><i></i><i></i><i></i><i></i></div>
 <div class="micro" id="micro"></div>
-<div id="boot"><div class="big glitch go" data-t="NEON//DECK">NEON//DECK</div><div class="stripe"></div><div id="bootLines"></div><div class="bar2"><i id="bootBar"></i></div></div>
+<div id="boot"><div class="big glitch go" data-t="CYBERPUNK OS">CYBERPUNK OS</div><div class="stripe"></div><div id="bootLines"></div><div class="bar2"><i id="bootBar"></i></div></div>
 <div id="toast"></div>
 
 <script>
@@ -663,7 +664,7 @@ function sysSheet(){
   <div class="opts" style="margin-top:16px">
     <button class="opt" data-sys="lockprev">Preview lock<small>see it now</small></button>
     <button class="opt" data-sys="hidden">${showHidden?'Conceal hidden':'Show hidden'}<small>apps in database</small></button>
-    <button class="opt" data-sys="home">Default home<small>pick NEON//DECK</small></button>
+    <button class="opt" data-sys="home">Default home<small>pick CYBERPUNK OS</small></button>
     <button class="opt" data-sys="lock">Lock screen now<small>paint current sky</small></button>
     <button class="opt" data-sys="settings">Phone settings<small>system</small></button>
     <button class="opt" data-sys="reset">Reset layout<small>pins + dock</small></button>
@@ -1105,7 +1106,7 @@ city = (()=>{
 function boot(){
   const b=$('#boot');
   if(!cfg.boot){ b.classList.add('done'); return; }
-  const L=['&gt; INIT NEON//DECK KERNEL ...','&gt; MOUNTING CYBERDECK ........ <span class="ok">OK</span>','&gt; LINKING NEURAL PORT ........ <span class="ok">OK</span>',
+  const L=['&gt; INIT CYBERPUNK OS KERNEL ...','&gt; MOUNTING CYBERDECK ........ <span class="ok">OK</span>','&gt; LINKING NEURAL PORT ........ <span class="ok">OK</span>',
     '&gt; INDEXING '+apps.length+' QUICKHACKS ....... <span class="ok">OK</span>','&gt; SYNCING ATMOS + ICE FEEDS ... <span class="ok">OK</span>','&gt; WELCOME BACK, '+esc(cfg.handle||'RUNNER')+'.'];
   let i=0; const out=$('#bootLines');
   requestAnimationFrame(()=>$('#bootBar').style.width='100%');
@@ -1116,14 +1117,19 @@ function boot(){
 
 /* ---------- go ---------- */
 insetsFrom(A.insets());
+let went=false; const goOnce=()=>{ if(went) return; went=true; go(); };
 const go=()=>{
   if(WALLMODE){ document.body.classList.add('wallmode'); cfg.boot=false; cfg.glitch='off'; }
-  applyCfg(); loadApps(); onBattery(A.battery());
-  tickClock(); setInterval(tickClock,1000); deckTick(); setInterval(deckTick,1000);
-  news(); intel(); city.start(); moodCheck(true); boot(); setTimeout(glitchLoop,3000);
+  // each step on its own: one failure must never freeze the home screen
+  const safe=(n,f)=>{ try{ f(); }catch(e){ window.__bootErr=(window.__bootErr||'')+n+': '+e.message+'  '; } };
+  safe('boot',boot); safe('cfg',applyCfg); safe('apps',loadApps); safe('bat',()=>onBattery(A.battery()));
+  safe('clock',()=>{ tickClock(); setInterval(tickClock,1000); }); safe('deck',()=>{ deckTick(); setInterval(deckTick,1000); });
+  safe('news',news); safe('intel',intel); safe('city',()=>city.start()); safe('mood',()=>moodCheck(true)); setTimeout(glitchLoop,3000);
+  if(window.__bootErr) setTimeout(()=>toast('BOOT // '+window.__bootErr.slice(0,90)),3600);
 };
 // wait for the bundled fonts so the canvas signs render in the right face
-(document.fonts&&document.fonts.load ? Promise.all(['700 20px Rajdhani','900 20px Orbitron','14px "Share Tech Mono"'].map(f=>document.fonts.load(f))).catch(()=>{}) : Promise.resolve()).then(go);
+(document.fonts&&document.fonts.load ? Promise.all(['700 20px Rajdhani','900 20px Orbitron','14px "Share Tech Mono"'].map(f=>document.fonts.load(f))).catch(()=>{}) : Promise.resolve()).then(goOnce);
+setTimeout(goOnce,1500);   // never wait forever on fonts
 }
 </script>
 </body>

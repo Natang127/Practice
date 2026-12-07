@@ -104,7 +104,7 @@ class MainActivity : AppCompatActivity() {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package")
         }, ContextCompat.RECEIVER_EXPORTED)
-        LockService.sync(this)
+        LockState.firstRun(this); LockService.sync(this)
         ContextCompat.registerReceiver(this, batReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_EXPORTED)
     }
 
