@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEON//DECK LOCK</title>
+<style>
+/* VOICE: a breach terminal — black screen, electric yellow frames, beige readouts, lime for the live column
+   IDEA: unlocking the phone = jacking into a node with your access code
+   PICTURE: hex-code keypad matrix with an access buffer above it
+   COLOUR: #000 ground, #FCEE0A frames, #E8E2CC beige text, #C4F02A lime highlight, #FF5F57 for denied
+   LAYOUT: node header + time, buffer, hex keypad, footer status */
+@font-face{font-family:Rajdhani;font-weight:700;src:url(fonts/rajdhani-latin-700-normal.woff2)}
+@font-face{font-family:Rajdhani;font-weight:600;src:url(fonts/rajdhani-latin-600-normal.woff2)}
+@font-face{font-family:Mono;src:url(fonts/share-tech-mono-latin-400-normal.woff2)}
+:root{--y:#FCEE0A;--b:#E8E2CC;--lime:#C4F02A;--red:#FF5F57;--dim:#8a8670;--top:28px;--bot:20px}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;background:#050505;color:var(--b);font:600 16px Rajdhani,sans-serif;letter-spacing:.05em;overflow:hidden}
+body{background:
+  repeating-linear-gradient(0deg,#0000 0 2px,#ffffff06 2px 3px),
+  linear-gradient(90deg,#fcee0a08 1px,transparent 1px) 0 0/28px 28px,
+  linear-gradient(#fcee0a08 1px,transparent 1px) 0 0/28px 28px,#050505}
+button{font:inherit;color:inherit;background:none;border:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.wrap{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(var(--top) + 10px) 20px calc(var(--bot) + 14px)}
+.hdr{display:flex;align-items:center;gap:10px;font:12px Mono,monospace;color:var(--y);text-transform:uppercase}
+.hdr .tag{box-shadow:inset 0 0 0 1px var(--y);padding:3px 10px 3px 8px;font:700 13px Rajdhani,sans-serif;letter-spacing:.14em;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.hdr .sp{flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--y) 0 6px,transparent 6px 10px);opacity:.6}
+.time{margin-top:18px;font:700 84px/.85 Rajdhani,sans-serif;color:var(--b);letter-spacing:-.01em;text-shadow:-4px 0 #ff003c,4px 0 #5EF6FF}
+.date{margin-top:8px;font:13px Mono,monospace;color:var(--y);text-transform:uppercase;display:flex;flex-wrap:wrap;gap:4px 12px}
+.date span{color:var(--b)}
+.status{margin-top:6px;font:12px Mono,monospace;color:var(--dim);text-transform:uppercase;display:flex;gap:12px;flex-wrap:wrap}
+.status b{color:var(--lime);font-weight:400}
+.panel{margin-top:auto;box-shadow:inset 0 0 0 1px #fcee0a66;padding:14px 14px 16px;background:rgba(5,5,5,.82);clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));position:relative}
+.ph{display:flex;justify-content:space-between;align-items:baseline;font:12px Mono,monospace;text-transform:uppercase;color:var(--y);letter-spacing:.12em}
+.ph em{font-style:normal;color:var(--dim)}
+.buf{display:flex;gap:6px;margin:12px 0 14px;min-height:40px}
+.buf i{flex:1;max-width:48px;height:40px;box-shadow:inset 0 0 0 1px #fcee0a55;display:grid;place-items:center;font:18px Mono,monospace;color:var(--lime)}
+.buf i.on{box-shadow:inset 0 0 0 1px var(--lime);background:#c4f02a14}
+.buf.bad i{box-shadow:inset 0 0 0 1px var(--red);color:var(--red);animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.msg{font:12px Mono,monospace;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;min-height:16px}
+.msg.bad{color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.k{height:62px;box-shadow:inset 0 0 0 1px #fcee0a44;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative}
+.k b{font:400 22px Mono,monospace;color:var(--b)}
+.k small{font:10px Mono,monospace;color:var(--dim)}
+.k.col{box-shadow:inset 0 0 0 1px #c4f02a55;background:#c4f02a0a}
+.k:active{box-shadow:inset 0 0 0 1px var(--lime);background:#c4f02a22}
+.k:active b{color:var(--lime)}
+.k.fn b{font:700 14px Rajdhani,sans-serif;letter-spacing:.14em;color:var(--y)}
+.foot{display:flex;justify-content:space-between;margin-top:12px;font:10px Mono,monospace;color:var(--dim);letter-spacing:.14em}
+.open{text-align:center;padding:26px 0 8px}
+.open button{box-shadow:inset 0 0 0 1px var(--y);color:var(--y);padding:16px 26px;font:700 16px Rajdhani,sans-serif;letter-spacing:.2em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr"><span class="tag">NEON//DECK</span><span>ACCESS NODE 07</span><span class="sp"></span><span id="bat">--%</span></div>
+  <div class="time" id="time">0:00</div>
+  <div class="date"><span id="date">--</span>PUEBLO // SECTOR 07</div>
+  <div class="status"><span>LINK <b id="link">ONLINE</b></span><span id="wx">ATMOS --</span></div>
+
+  <div class="panel" id="panel">
+    <div class="ph">ACCESS CODE <em id="att">ATTEMPTS 0</em></div>
+    <div class="buf" id="buf"></div>
+    <div class="msg" id="msg">ENTER CODE TO JACK IN</div>
+    <div class="grid" id="grid"></div>
+    <div class="foot"><span id="hex">0x0000</span><span>BUFFER // HEX</span><span>v2.1</span></div>
+  </div>
+</div>
+<script>
+{
+const A=window.DeckLock||{check:p=>p==='1234',unlock(){document.body.style.opacity=.3},pinLength:()=>4,hasPin:()=>true,battery:()=>'{"level":73}',insets:()=>'{"top":28,"bottom":20}'};
+const $=s=>document.querySelector(s);
+try{ const o=JSON.parse(A.insets()); document.documentElement.style.setProperty('--top',Math.max(24,o.top)+'px'); document.documentElement.style.setProperty('--bot',Math.max(16,o.bottom)+'px'); }catch(e){}
+// digits wear a hex code each, reshuffled every time the screen wakes
+let codes=[], entry='', attempts=0;
+const len=Math.max(4,Math.min(8,+A.pinLength()||4));
+function deal(){ const seen=new Set(); codes=[]; while(codes.length<10){ const h=(Math.random()*256|0).toString(16).toUpperCase().padStart(2,'0'); if(!seen.has(h)){ seen.add(h); codes.push(h); } } }
+function keypad(){
+  const order=[1,2,3,4,5,6,7,8,9,'CLR',0,'DEL'];
+  const col=Math.floor(Math.random()*3);
+  $('#grid').innerHTML=order.map((d,i)=>typeof d==='number'
+    ? `<button class="k${i%3===col?' col':''}" data-d="${d}"><b>${codes[d]}</b><small>${d}</small></button>`
+    : `<button class="k fn" data-f="${d}"><b>${d}</b><small>${d==='CLR'?'FLUSH':'BACK'}</small></button>`).join('');
+}
+function buf(bad){
+  const b=$('#buf'); b.className='buf'+(bad?' bad':'');
+  b.innerHTML=Array.from({length:len},(_,i)=>`<i class="${i<entry.length?'on':''}">${i<entry.length?codes[+entry[i]]:''}</i>`).join('');
+}
+function tick(){
+  const d=new Date(); let h=d.getHours(); const m=String(d.getMinutes()).padStart(2,'0'); h=h%12||12;
+  $('#time').textContent=h+':'+m;
+  $('#date').textContent=d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'2-digit'}).toUpperCase().replace(',','');
+  $('#hex').textContent='0x'+((Date.now()/997|0)%65536).toString(16).toUpperCase().padStart(4,'0');
+  $('#link').textContent=navigator.onLine===false?'OFFLINE':'ONLINE';
+  try{ const b=JSON.parse(A.battery()); if(b.level>=0) $('#bat').textContent=(b.charging?'⚡':'')+b.level+'%'; }catch(e){}
+  try{ const w=JSON.parse(localStorage.getItem('deck.intel')||'null'); if(w) $('#wx').textContent='ATMOS '+Math.round(w.temp)+'°F // ICE '+(w.snow>=10?Math.round(w.snow):w.snow.toFixed(1))+'IN'; }catch(e){}
+}
+function press(d){
+  if(entry.length>=len) return;
+  entry+=d; buf(false);
+  if(entry.length===len){
+    if(A.check(entry)){ A.unlock(); return; }          // opens instantly
+    attempts++; $('#att').textContent='ATTEMPTS '+attempts; $('#msg').textContent='ACCESS DENIED // RETRY'; $('#msg').className='msg bad'; buf(true);
+    setTimeout(()=>{ entry=''; deal(); keypad(); buf(false); },380);
+  }
+}
+document.addEventListener('click',e=>{
+  const k=e.target.closest('[data-d]'); if(k){ $('#msg').textContent='DECRYPTING...'; $('#msg').className='msg'; press(k.dataset.d); return; }
+  const f=e.target.closest('[data-f]'); if(f){ if(f.dataset.f==='DEL') entry=entry.slice(0,-1); else entry=''; buf(false); return; }
+  const o=e.target.closest('#openBtn'); if(o) A.unlock();
+});
+window.onWake=()=>{ entry=''; deal(); keypad(); buf(false); tick(); };
+if(!A.hasPin()){ $('#panel').innerHTML='<div class="ph">NO ACCESS CODE SET <em>OPEN SETTINGS TO ADD ONE</em></div><div class="open"><button id="openBtn">JACK IN</button></div>'; }
+else { deal(); keypad(); buf(false); }
+tick(); setInterval(tick,1000);
+}
+</script>
+</body>
+</html>

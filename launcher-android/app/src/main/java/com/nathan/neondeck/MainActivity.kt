@@ -12,6 +12,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -103,6 +104,7 @@ class MainActivity : AppCompatActivity() {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package")
         }, ContextCompat.RECEIVER_EXPORTED)
+        LockService.sync(this)
         ContextCompat.registerReceiver(this, batReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_EXPORTED)
     }
 
@@ -116,7 +118,11 @@ class MainActivity : AppCompatActivity() {
         js("window.goHome && goHome()")
     }
 
-    override fun onResume() { super.onResume(); js("window.onResumeApp && onResumeApp()") }
+    override fun onResume() {
+        super.onResume()
+        if (LockState.enabled(this) && LockState.locked(this)) LockActivity.show(this)
+        js("window.onResumeApp && onResumeApp()")
+    }
     override fun onPause() { super.onPause(); js("window.onPauseApp && onPauseApp()") }
 
     private fun js(code: String) { main.post { if (::web.isInitialized) web.evaluateJavascript(code, null) } }
@@ -167,6 +173,17 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface fun battery(): String = battery.toString()
+        // ---- own lock screen
+        @JavascriptInterface fun lockEnabled(): Boolean = LockState.enabled(this@MainActivity)
+        @JavascriptInterface fun lockHasPin(): Boolean = LockState.hasPin(this@MainActivity)
+        @JavascriptInterface fun overlayOk(): Boolean = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity)
+        @JavascriptInterface fun requestOverlay() { start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+        @JavascriptInterface fun setLockEnabled(on: Boolean) { LockState.setEnabled(this@MainActivity, on); main.post { LockService.sync(this@MainActivity) } }
+        @JavascriptInterface fun setLockPin(pin: String): Boolean {
+            if (!Regex("^\\d{4,8}$").matches(pin)) return false
+            LockState.setPin(this@MainActivity, pin); return true
+        }
+        @JavascriptInterface fun previewLock() { LockState.setLocked(this@MainActivity, true); main.post { LockActivity.show(this@MainActivity) } }
         @JavascriptInterface fun uptime(): Long = android.os.SystemClock.elapsedRealtime()
 
         // sets the LOCK screen wallpaper to a frame the page just painted (base64 JPEG)

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ICE // Snow forecast</title>
+<style>
+@font-face{font-family:Rajdhani;font-weight:700;src:url(fonts/rajdhani-latin-700-normal.woff2)}
+@font-face{font-family:Rajdhani;font-weight:600;src:url(fonts/rajdhani-latin-600-normal.woff2)}
+@font-face{font-family:Orbitron;font-weight:900;src:url(fonts/orbitron-latin-900-normal.woff2)}
+@font-face{font-family:Mono;src:url(fonts/share-tech-mono-latin-400-normal.woff2)}
+:root{--chr:#FCEE0A;--line:#FCEE0A77;--bg:#06050A;--card:#0E0D17;--card2:#16142A;--ink:#E6DCD2;--dim:#8391A8;--blue:#00F0FF;--ice:#00F0FF;--pow:#FCEE0A;--bad:#FF003C;--r:#FF003C;
+  --cut:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:repeating-linear-gradient(0deg,#0000 0 2px,#ffffff05 2px 3px),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400' fill='none' stroke='%2300F0FF' stroke-opacity='.07'%3E%3Cpath d='M-20 80C60 40 120 120 200 90S340 30 420 70M-20 140C70 100 130 190 210 150S350 90 420 130M-20 210C80 170 140 260 220 220S360 160 420 200M-20 290C90 240 150 330 230 290S370 230 420 270M-20 360C100 320 160 400 240 360S380 300 420 340'/%3E%3C/svg%3E"),var(--bg);color:var(--ink);font:600 16px/1.4 Rajdhani,system-ui,sans-serif;letter-spacing:.03em;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:12px;padding:18px 16px 6px;max-width:720px;margin:0 auto}
+header h1{font:700 26px Rajdhani,sans-serif;margin:0;letter-spacing:.08em;text-transform:uppercase;flex:1;color:var(--ink);text-shadow:-1px 0 var(--r),1px 0 var(--ice);position:relative}
+header h1::before{content:'ICE.FEED // 12 NODES';position:absolute;top:-10px;left:0;font:8px Mono,monospace;color:var(--chr);opacity:.55;letter-spacing:.1em}
+header h1 b{color:var(--chr)}
+.icon-btn{width:44px;height:44px;background:transparent;color:var(--c,#5EF6FF);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--cut);display:grid;place-items:center}
+.icon-btn svg{width:22px;height:22px}
+.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.sub{color:var(--dim);font:12px Mono,monospace;text-transform:uppercase;padding:0 16px;max-width:720px;margin:0 auto}
+.hero{background:#0b0a12;box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--cut);padding:20px;position:relative;overflow:hidden;margin-top:12px}
+.hero::after{content:'';position:absolute;right:0;bottom:0;width:70px;height:8px;background:repeating-linear-gradient(-45deg,var(--chr) 0 3px,transparent 3px 8px);opacity:.7}
+.hero .lbl{font:11px Mono,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--chr);background:transparent;box-shadow:inset 0 0 0 1px var(--line);display:inline-block;padding:2px 8px}
+.hero .name{font:900 22px Orbitron,sans-serif;text-transform:uppercase;letter-spacing:.04em;margin:6px 0 8px}
+.hero .big{font:700 72px Rajdhani,sans-serif;color:var(--pow);text-shadow:0 0 18px #fcee0a55;line-height:1;letter-spacing:-2px}
+.hero .big small{font-size:22px;font-weight:600;letter-spacing:0;margin-left:4px}
+.hero .note{font:12px Mono,monospace;text-transform:uppercase;color:var(--dim);margin-top:8px}
+.hero svg.mtn{position:absolute;right:-10px;bottom:-6px;width:55%;opacity:.7;filter:drop-shadow(0 0 4px #00f0ff);pointer-events:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:10px 14px;background:var(--card);color:var(--dim);font:700 14px Rajdhani,sans-serif;text-transform:uppercase;letter-spacing:.06em;min-height:40px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+.chip.on{background:#0d2a30;color:var(--ice);box-shadow:inset 0 0 0 1px var(--ice)}
+.list{display:grid;gap:10px;margin-top:10px}
+.row{background:var(--card);clip-path:var(--cut);box-shadow:inset 0 0 0 1px var(--line),inset 3px 0 0 var(--ice);padding:14px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;width:100%}
+.star{width:36px;height:36px;display:grid;place-items:center;border-radius:10px}
+.star svg{width:20px;height:20px}
+.row .n{color:var(--chr);font:700 18px Rajdhani,sans-serif;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{color:var(--dim);font:12px Mono,monospace;text-transform:uppercase}
+.row .tot{text-align:right}
+.row .tot b{font:700 28px Rajdhani,sans-serif;color:var(--ice)}
+.stat b{color:var(--ink)}
+.stat.hi b,.stat:nth-child(3) b{color:var(--ice)}
+.stat span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font-size:10px!important}
+.hero .name{color:var(--ink)}
+.row .tot span{display:block;color:var(--dim);font:10px Mono,monospace;text-transform:uppercase;white-space:nowrap}
+.spark{grid-column:1/-1;display:flex;gap:3px;align-items:flex-end;height:30px}
+.spark i{flex:1;background:repeating-linear-gradient(0deg,var(--ice) 0 3px,transparent 3px 5px);box-shadow:0 0 6px #00f0ff66;min-height:2px;opacity:.85}
+.spark i.p{background:repeating-linear-gradient(0deg,var(--pow) 0 3px,transparent 3px 5px)}
+.sparkd{grid-column:1/-1;display:flex;gap:3px;margin-top:-6px}.sparkd span{flex:1;text-align:center;font:9px Mono,monospace;color:var(--dim)}
+.alert{display:inline-block;background:var(--pow);color:#0A0A0F;font:10px Mono,monospace;padding:2px 6px;margin-left:6px;vertical-align:2px;letter-spacing:.08em}
+.badge{display:inline-block;background:var(--pow);color:#000;font:11px Mono,monospace;padding:2px 7px;margin-left:6px;vertical-align:2px}
+/* detail */
+#detail{display:none}
+.back{display:flex;align-items:center;gap:6px;color:var(--chr);font:12px Mono,monospace;text-transform:uppercase;letter-spacing:.1em;padding:8px 0;min-height:44px}
+.dt>.m,.dt .m{font:12px Mono,monospace!important;text-transform:uppercase}
+.dt h2{font:700 30px Rajdhani,sans-serif;margin:2px 0 0;letter-spacing:.06em;text-transform:uppercase;color:var(--chr)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.stat{background:var(--card);padding:12px;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);box-shadow:inset 0 0 0 1px var(--line)}
+.stat b{display:block;font:700 28px Rajdhani,sans-serif}
+.stat span{color:var(--dim);font:11px Mono,monospace;text-transform:uppercase}
+.stat.hi{background:#0B0C12;box-shadow:inset 0 0 0 1px var(--pow)}
+.stat.hi b{color:var(--pow)}
+.stat.hi span{color:var(--dim)}
+.sec{font:12px Mono,monospace;margin:22px 0 10px;color:var(--chr);text-transform:uppercase;letter-spacing:.14em;display:flex;gap:8px;align-items:center}
+.sec::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--chr),transparent)}
+.days{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--cut);padding:14px 8px}
+.day{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px}
+.day .dn{color:var(--dim);font:10px Mono,monospace;text-transform:uppercase}
+.day .bar{height:110px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.day .bar i{width:70%;background:repeating-linear-gradient(0deg,var(--ice) 0 5px,transparent 5px 7px);box-shadow:0 0 8px #00f0ff55;min-height:3px}
+.day .bar i.p{background:repeating-linear-gradient(0deg,var(--pow) 0 5px,transparent 5px 7px);outline:1px solid var(--pow);box-shadow:0 0 10px #fcee0a88}
+.day .bar i.st{background:repeating-linear-gradient(0deg,#FF2BD6 0 5px,transparent 5px 7px);box-shadow:0 0 10px #ff2bd688}
+.day .sn{font:700 14px Rajdhani,sans-serif;color:var(--ice)}
+.day .t{color:var(--dim);font:10px Mono,monospace;white-space:nowrap}
+.day svg{width:22px;height:22px}
+.hourly{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--cut);padding:14px}
+.hourly svg{width:100%;height:120px;display:block}
+.hl{display:flex;justify-content:space-between;color:var(--dim);font:10px Mono,monospace;text-transform:uppercase;margin-top:6px}
+.tbl{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--cut);overflow:hidden}
+.tr{display:grid;grid-template-columns:64px 1fr auto auto;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid #ffffff10;font:12px Mono,monospace;text-transform:uppercase}
+.tr:first-child{border-top:0}
+.tr .w{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .s{font-weight:700;text-align:right;white-space:nowrap}
+.tr .x{color:var(--dim);white-space:nowrap;text-align:right;font-size:13px}
+.err{background:#3a1830;color:#ffd2d2;border-radius:14px;padding:14px;margin-top:12px;font-size:14px}
+.foot{color:var(--dim);font:10px Mono,monospace;text-transform:uppercase;text-align:center;margin:26px 0 10px}
+.skel{height:76px;border-radius:18px;background:linear-gradient(90deg,var(--card),var(--card2),var(--card));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media(max-width:380px){.hero .big{font-size:52px}.days{gap:2px;padding:12px 4px}.day .t{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ICE<b>//FEED</b></h1>
+  <button class="icon-btn" id="closeSnow" aria-label="Close" onclick="parent.closeSnow&&parent.closeSnow()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button class="icon-btn" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+</header>
+<div class="sub" id="updated">Loading forecasts…</div>
+
+<main class="wrap">
+  <section id="home">
+    <div id="hero"></div>
+    <div class="chips" id="sorts"></div>
+    <div class="list" id="list"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+    <div class="foot">Forecasts from Open-Meteo, adjusted to mid-mountain elevation. Drive times are rough estimates from Pueblo.</div>
+  </section>
+  <section id="detail" class="dt"></section>
+</main>
+
+<script>
+{
+const R = [
+  {id:'monarch',n:'Monarch',lat:38.512,lon:-106.332,el:3444,drive:'2h'},
+  {id:'wolf',n:'Wolf Creek',lat:37.472,lon:-106.793,el:3400,drive:'3h 15m'},
+  {id:'cooper',n:'Ski Cooper',lat:39.360,lon:-106.301,el:3380,drive:'2h 45m'},
+  {id:'cb',n:'Crested Butte',lat:38.899,lon:-106.965,el:3200,drive:'3h 30m'},
+  {id:'breck',n:'Breckenridge',lat:39.480,lon:-106.067,el:3350,drive:'2h 45m'},
+  {id:'copper',n:'Copper Mountain',lat:39.502,lon:-106.151,el:3350,drive:'2h 45m'},
+  {id:'abasin',n:'Arapahoe Basin',lat:39.642,lon:-105.871,el:3600,drive:'3h'},
+  {id:'loveland',n:'Loveland',lat:39.680,lon:-105.898,el:3550,drive:'3h'},
+  {id:'keystone',n:'Keystone',lat:39.605,lon:-105.954,el:3250,drive:'3h'},
+  {id:'vail',n:'Vail',lat:39.640,lon:-106.374,el:3000,drive:'3h 15m'},
+  {id:'purg',n:'Purgatory',lat:37.630,lon:-107.814,el:3000,drive:'5h'},
+  {id:'tell',n:'Telluride',lat:37.936,lon:-107.846,el:3250,drive:'5h 30m'}
+];
+const driveMin = s => { const m=s.match(/(\d+)h(?: (\d+)m)?/); return m? (+m[1])*60+(+(m[2]||0)) : 999; };
+const POW = 6; // inches = powder day
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+let favs = store.get('pc-favs',['monarch']);
+let sort = store.get('pc-sort','next72');
+let data = null, current = null;
+
+const SORTS = [['next72','Next 3 days'],['next7','Next 7 days'],['past24','Last 24h'],['drive','Closest']];
+
+function wx(code){
+  if([71,73,75,77,85,86].includes(code)) return ['Snow','snow'];
+  if([95,96,99].includes(code)) return ['Storms','storm'];
+  if([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return ['Rain / mix','rain'];
+  if([45,48].includes(code)) return ['Fog','cloud'];
+  if(code===3) return ['Overcast','cloud'];
+  if(code===1||code===2) return ['Partly sunny','part'];
+  return ['Sunny','sun'];
+}
+function icon(kind){
+  const C='#00F0FF', Y='#FCEE0A', M='#FF2BD6';
+  const s={sun:`<circle cx="12" cy="12" r="4.5" stroke="${Y}"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="${Y}"/>`,
+    part:`<circle cx="8" cy="8" r="3" stroke="${Y}"/><path d="M7 19h10a4 4 0 0 0 0-8 5 5 0 0 0-9.6 1.5A3.3 3.3 0 0 0 7 19z" stroke="${C}"/>`,
+    cloud:`<path d="M6 18h12a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.5 2A3.5 3.5 0 0 0 6 18z" stroke="${C}"/>`,
+    snow:`<path d="M6 13h12a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.8A3.2 3.2 0 0 0 6 13z" stroke="${C}"/><path d="M8 17v4M6 19h4M16 17v4M14 19h4M12 15v3M10.5 16.5h3" stroke="${Y}"/>`,
+    rain:`<path d="M6 13h12a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.8A3.2 3.2 0 0 0 6 13z" stroke="${C}"/><path d="M8 16l-1 4M12 16l-1 4M16 16l-1 4" stroke="${C}"/>`,
+    storm:`<path d="M6 12h12a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.8A3.2 3.2 0 0 0 6 12z" stroke="${M}"/><path d="M12 13l-3 5h3l-1 4 4-6h-3l1-3z" stroke="${Y}"/>`};
+  return '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(s[kind]||s.sun)+'</svg>';
+}
+const starSvg = on => `<svg viewBox="0 0 24 24" fill="${on?'#FFE45C':'none'}" stroke="${on?'#FFE45C':'#A9B6D6'}" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>`;
+const f1 = v => v>=10 ? Math.round(v).toString() : (Math.round(v*10)/10).toString();
+const dayName = (iso,i) => i===0?'Today':new Date(iso+'T12:00').toLocaleDateString('en-US',{weekday:'short'});
+
+async function load(){
+  $('#refresh').classList.add('spin');
+  const q = new URLSearchParams({
+    latitude:R.map(r=>r.lat).join(','), longitude:R.map(r=>r.lon).join(','), elevation:R.map(r=>r.el).join(','),
+    daily:'snowfall_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max,weather_code',
+    hourly:'snowfall,temperature_2m,snow_depth,wind_speed_10m,weather_code',
+    temperature_unit:'fahrenheit', wind_speed_unit:'mph', precipitation_unit:'inch',
+    timezone:'America/Denver', forecast_days:'10', past_days:'1'
+  });
+  try{
+    const res = await fetch('https://api.open-meteo.com/v1/forecast?'+q);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    let j = await res.json(); if(!Array.isArray(j)) j=[j];
+    data = { t: Date.now(), spots: j.map((x,i)=>crunch(R[i],x)) };
+    store.set('pc-cache',data);
+    render();
+  }catch(e){
+    const c = store.get('pc-cache',null);
+    if(c){ data=c; render(); }
+    $('#updated').innerHTML = '<span style="color:var(--bad)">Couldn\'t reach the forecast server.</span> '+(c?'Showing saved data from '+ago(c.t)+'.':'Check your connection and tap refresh.');
+    if(!c) $('#list').innerHTML='<div class="err">No forecast yet. Make sure you have signal, then hit the refresh button up top.</div>';
+  }finally{ $('#refresh').classList.remove('spin'); }
+}
+
+function crunch(r,x){
+  const H=x.hourly, D=x.daily, now=Date.now();
+  const tms = H.time.map(t=>new Date(t).getTime()); // local time strings, parsed as device-local (phone is in Denver)
+  let nowIdx = tms.findIndex(t=>t>now); if(nowIdx<0) nowIdx=tms.length-1; nowIdx=Math.max(0,nowIdx-1);
+  const sum=(a,b)=>{let s=0;for(let i=Math.max(0,a);i<Math.min(H.snowfall.length,b);i++) s+=H.snowfall[i]||0;return s;};
+  const du=(x.hourly_units&&x.hourly_units.snow_depth)||'m';
+  const depthRaw=H.snow_depth[nowIdx]||0;
+  const depth = du==='ft'? depthRaw*12 : du==='m'? depthRaw*39.37 : du==='cm'? depthRaw/2.54 : depthRaw;
+  const days = D.time.map((t,i)=>({d:t,s:D.snowfall_sum[i]||0,hi:D.temperature_2m_max[i],lo:D.temperature_2m_min[i],w:D.wind_speed_10m_max[i],g:D.wind_gusts_10m_max[i],c:D.weather_code[i]}));
+  const today = new Date(); const tkey = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+  const ti = Math.max(0, days.findIndex(d=>d.d===tkey));
+  const fdays = days.slice(ti);
+  return {
+    id:r.id, past24:sum(nowIdx-23,nowIdx+1), next24:sum(nowIdx+1,nowIdx+25), next72:sum(nowIdx+1,nowIdx+73),
+    next7:sum(nowIdx+1,nowIdx+169), depth, temp:H.temperature_2m[nowIdx], wind:H.wind_speed_10m[nowIdx], code:H.weather_code[nowIdx],
+    hours: H.snowfall.slice(nowIdx+1,nowIdx+49).map((s,k)=>({s:s||0,t:H.time[nowIdx+1+k],tp:H.temperature_2m[nowIdx+1+k]})),
+    days: fdays
+  };
+}
+const ago = t => { const m=Math.round((Date.now()-t)/60000); return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'; };
+const meta = id => R.find(r=>r.id===id);
+
+function render(){
+  $('#updated').textContent = 'Updated '+ago(data.t)+' · '+R.length+' Colorado mountains';
+  const S = data.spots;
+  // hero: most snow next 3 days
+  const best = [...S].sort((a,b)=>b.next72-a.next72)[0];
+  const bm = meta(best.id);
+  const powDay = best.days.find(d=>d.s>=POW);
+  $('#hero').innerHTML = best.next72 < 0.5
+    ? `<div class="hero"><div class="lbl">Next 3 days</div><div class="name">Dry spell</div><div class="big">0<small>in</small></div><div class="note">No real snow in the 3-day forecast anywhere. ${S.some(s=>s.next7>=2)?'Check the 7-day view, something is coming.':'Groomer days.'}</div>${mtn()}</div>`
+    : `<button class="hero" style="width:100%;text-align:left" data-go="${best.id}"><div class="lbl">Best bet, next 3 days</div><div class="name">${esc(bm.n)}</div><div class="big">${f1(best.next72)}<small>in</small></div><div class="note">${powDay?'Powder day: '+dayName(powDay.d,best.days.indexOf(powDay))+' ('+f1(powDay.s)+'″). ':''}${bm.drive} from Pueblo</div>${mtn()}</button>`;
+  $('#sorts').innerHTML = SORTS.map(([k,l])=>`<button class="chip ${k===sort?'on':''}" data-sort="${k}">${l}</button>`).join('');
+  const key = sort;
+  const list = [...S].sort((a,b)=>{
+    const fa=favs.includes(a.id), fb=favs.includes(b.id);
+    if(fa!==fb) return fa?-1:1;
+    if(key==='drive') return driveMin(meta(a.id).drive)-driveMin(meta(b.id).drive);
+    return b[key]-a[key];
+  });
+  const label = {next72:'next 3 days',next7:'next 7 days',past24:'last 24h',drive:'next 3 days'}[key];
+  const val = s => key==='drive'? s.next72 : s[key];
+  $('#list').innerHTML = list.map(s=>{
+    const m=meta(s.id), on=favs.includes(s.id), max=Math.max(1,...s.days.slice(0,10).map(d=>d.s));
+    const pow = s.days.slice(0,7).some(d=>d.s>=POW);
+    return `<div class="row" role="button" tabindex="0" data-go="${s.id}">
+      <button class="star" data-fav="${s.id}" aria-label="Favorite">${starSvg(on)}</button>
+      <div><div class="n">${esc(m.n)}${s.next72>=8?'<span class="alert">POWDER ALERT</span>':pow?'<span class="badge">POW</span>':''}</div><div class="m">${m.drive} · ${Math.round(s.temp)}°F · ${f1(s.depth)}″ base</div></div>
+      <div class="tot"><b>${f1(val(s))}″</b><span>${label}</span></div>
+      <div class="spark">${s.days.slice(0,10).map(d=>`<i class="${d.s>=POW?'p':''}" style="height:${Math.max(6,d.s/max*100)}%"></i>`).join('')}</div><div class="sparkd">${s.days.slice(0,10).map(d=>`<span>${new Date(d.d+'T12:00').toLocaleDateString('en-US',{weekday:'narrow'})}</span>`).join('')}</div>
+    </div>`;
+  }).join('');
+  if(current) showDetail(current,true);
+}
+const mtn = () => '<svg class="mtn" viewBox="0 0 200 100" fill="none" stroke="#00F0FF" stroke-width="1.2"><path d="M0 100L70 20 100 55 130 30 200 100"/><path d="M20 100L70 40 92 66M110 100L130 52 170 100M70 20V100M130 30V100" opacity=".5"/><path d="M0 80H200M0 90H200" opacity=".25"/></svg>';
+
+function showDetail(id,quiet){
+  current=id;
+  const s=data.spots.find(x=>x.id===id), m=meta(id);
+  const max=Math.max(1,...s.days.map(d=>d.s));
+  const [cw,ck]=wx(s.code);
+  const hmax=Math.max(0.2,...s.hours.map(h=>h.s));
+  const W=480,Hh=110,bw=W/Math.max(1,s.hours.length);
+  const bars=s.hours.map((h,i)=>{const hh=h.s/hmax*(Hh-10); let o=''; for(let y=0;y<hh;y+=5){ o+=`<rect x="${(i*bw+1).toFixed(1)}" y="${(Hh-y-3).toFixed(1)}" width="${(bw-2).toFixed(1)}" height="3" fill="#5EF6FF"/>`; } return o;}).join('');
+  const hlab = i => s.hours[i]? new Date(s.hours[i].t).toLocaleTimeString('en-US',{weekday:'short',hour:'numeric'}) : '';
+  $('#detail').innerHTML = `
+    <button class="back" id="backBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>All mountains</button>
+    <h2>${esc(m.n)}</h2>
+    <div class="m" style="color:var(--dim)">${icon(ck).replace('<svg','<svg style="width:20px;height:20px;vertical-align:-4px"')} ${cw}, ${Math.round(s.temp)}°F · wind ${Math.round(s.wind)} mph · ${m.drive} from Pueblo</div>
+    <div class="stats">
+      <div class="stat"><b>${f1(s.past24)}″</b><span>Last 24h</span></div>
+      <div class="stat hi"><b>${f1(s.next72)}″</b><span>Next 3 days</span></div>
+      <div class="stat"><b>${f1(s.next7)}″</b><span>Next 7 days</span></div>
+      <div class="stat"><b>${f1(s.next24)}″</b><span>Next 24h</span></div>
+      <div class="stat"><b>${f1(s.depth)}″</b><span>Snow depth</span></div>
+      <div class="stat"><b>${Math.round(Math.max(...s.days.slice(0,3).map(d=>d.g||0)))}</b><span>Max gust · 3d</span></div>
+    </div>
+    <div class="sec">10-day snowfall (yellow = ${POW}″+ powder day)</div>
+    <div class="days">${s.days.slice(0,10).map((d,i)=>`<div class="day"><span class="dn">${dayName(d.d,i)}</span>${icon(d.s>=1?'snow':wx(d.c)[1])}<div class="bar"><i class="${d.s>=POW?'p':d.c>=95?'st':''}" style="height:${d.s/max*100}%"></i></div><span class="sn">${f1(d.s)}″</span><span class="t">${Math.round(d.hi)}/${Math.round(d.lo)}°</span></div>`).join('')}</div>
+    <div class="sec">Next 48 hours, hour by hour</div>
+    <div class="hourly" style="position:relative"><span style="position:absolute;left:10px;top:8px;font:10px Mono,monospace;color:#FCEE0A">${f1(hmax)}″/HR</span><span style="position:absolute;left:10px;top:${8+Hh/2}px;font:10px Mono,monospace;color:#8391A8">${f1(hmax/2)}</span><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none">${bars}<line x1="0" y1="${Hh}" x2="${W}" y2="${Hh}" stroke="#ffffff30"/>${s.hours.map((h,i)=>{const hr=+h.t.slice(11,13); return hr===0?`<line x1="${(i*bw).toFixed(1)}" y1="0" x2="${(i*bw).toFixed(1)}" y2="${Hh}" stroke="#FCEE0A" stroke-dasharray="3 3" opacity=".6"/>`:(hr%6===0?`<line x1="${(i*bw).toFixed(1)}" y1="${Hh-6}" x2="${(i*bw).toFixed(1)}" y2="${Hh}" stroke="#00F0FF" opacity=".6"/>`:'');}).join('')}</svg>
+      <div class="hl"><span style="color:#FCEE0A">┆ MIDNIGHT</span><span style="color:#00F0FF">| 6 HRS</span></div><div class="hl"><span>${hlab(0)}</span><span>Peak ${f1(Math.max(...s.hours.map(h=>h.s)))}″/hr</span><span>${hlab(s.hours.length-1)}</span></div></div>
+    <div class="sec">Day by day</div>
+    <div class="tbl">${s.days.slice(0,10).map((d,i)=>`<div class="tr"><span>${dayName(d.d,i)}</span><span class="w">${wx(d.c)[0]}, wind ${Math.round(d.w)} mph</span><span class="x">${Math.round(d.hi)}° / ${Math.round(d.lo)}°</span><span class="s">${f1(d.s)}″</span></div>`).join('')}</div>
+    <div class="foot">Model forecast for ${m.el} m (${Math.round(m.el*3.281)} ft). Real totals can swing a lot, especially in storms.</div>`;
+  $('#home').style.display='none'; $('#detail').style.display='block';
+  if(!quiet) window.scrollTo(0,0);
+}
+window.goBack = () => { if(!current) return false; current=null; $('#detail').style.display='none'; $('#home').style.display='block'; return true; };
+
+document.addEventListener('click',e=>{
+  const f=e.target.closest('[data-fav]');
+  if(f){ e.stopPropagation(); const id=f.dataset.fav; favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id]; store.set('pc-favs',favs); render(); return; }
+  const so=e.target.closest('[data-sort]'); if(so){ sort=so.dataset.sort; store.set('pc-sort',sort); render(); return; }
+  if(e.target.closest('#backBtn')){ goBack(); return; }
+  if(e.target.closest('#refresh')){ load(); return; }
+  const g=e.target.closest('[data-go]'); if(g && data){ showDetail(g.dataset.go); }
+});
+const cached = store.get('pc-cache',null);
+if(cached){ data=cached; render(); }
+load();
+setInterval(()=>{ if(data) $('#updated').textContent='Updated '+ago(data.t)+' · '+R.length+' Colorado mountains'; },60000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && data && Date.now()-data.t>30*60000) load(); });
+}
+</script>
+</body>
+</html>
