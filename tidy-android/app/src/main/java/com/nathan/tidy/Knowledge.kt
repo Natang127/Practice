@@ -52,7 +52,7 @@ object Knowledge {
             "com.innersloth.spacemafia", "com.kiloo.subwaysurf", "com.miHoYo.GenshinImpact",
             "com.activision.callofduty.shooter", "com.tencent.ig", "com.dts.freefireth",
             "com.epicgames.fortnite", "com.chess", "com.samsung.android.game.gamehome",
-            "com.google.android.play.games", "com.valvesoftware.android.steam.community",
+            "com.google.android.play.games", "com.nathan.immortalpath", "com.nathan.immortal", "com.valvesoftware.android.steam.community",
             "com.microsoft.xboxone.smartglass", "com.microsoft.xcloud", "com.scee.psxandroid",
             "com.playstation.remoteplay", "com.nianticlabs.pokemongo", "com.pokemon.pokemontcg",
             "com.HoYoverse.hkrpgoversea", "com.ea.gp.fifamobile", "com.nintendo.zara")
@@ -194,12 +194,16 @@ object Knowledge {
     private val tagNames = mapOf(
         "social" to "Social", "chat" to "Messages", "video" to "Watch", "music" to "Music",
         "photos" to "Camera & Photos", "games" to "Games", "ai" to "AI", "work" to "Work & School",
-        "money" to "Money & Shopping", "food" to "Food", "travel" to "Travel", "health" to "Health",
+        "money" to "Shopping", "food" to "Food", "travel" to "Travel", "health" to "Health",
         "news" to "Reading", "tools" to "Tools", "system" to "System",
     )
     private val devNames = mapOf("sec" to "Samsung", "samsung" to "Samsung", "google" to "Google",
         "microsoft" to "Microsoft", "facebook" to "Meta", "instagram" to "Meta", "amazon" to "Amazon",
         "nathan" to "Made by you", "supercell" to "Supercell", "adobe" to "Adobe")
+    private val family = mapOf("video" to "media", "music" to "media", "photos" to "visual",
+        "social" to "people", "chat" to "people", "money" to "spend", "food" to "spend",
+        "tools" to "device", "system" to "device", "work" to "learn", "news" to "learn",
+        "travel" to "out", "health" to "out")
     private val tlds = setOf("com", "org", "net", "io", "co", "me", "tv", "ai", "app", "us", "jp", "au",
         "de", "uk", "in", "xyz", "air", "br", "fr")
     private val genericDev = setOf("android", "app", "apps", "mobile", "client", "inc", "studio", "games")
@@ -241,6 +245,9 @@ object Knowledge {
 
         val isSystem = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
         if (f.keys.none { it.startsWith("t:") } && isSystem) add("t:system", 0.5)
+
+        // broader "family" hints so lone apps find a sensible neighbour (never used as a name)
+        for ((k, v) in f.toList()) if (k.startsWith("t:")) family[k.substring(2)]?.let { add("p:$it", 0.45 * v) }
 
         label.lowercase().split(Regex("[^\\p{L}\\p{N}]+"))
             .filter { it.length >= 3 && it !in stop }

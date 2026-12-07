@@ -136,7 +136,7 @@ object Organizer {
         val sums = Array(n) { S[it].copyOf() }
         val alive = BooleanArray(n) { true }
         var count = n
-        val target = (sqrt(n.toDouble()) * 0.85).roundToInt().coerceIn(4, 11)
+        val maxGroups = (sqrt(n.toDouble()) * 1.35).roundToInt().coerceIn(6, 14)
         while (count > 1) {
             var bi = -1; var bj = -1; var best = -1.0
             for (i in 0 until n) if (alive[i]) for (j in i + 1 until n) if (alive[j]) {
@@ -144,8 +144,7 @@ object Organizer {
                 if (a > best) { best = a; bi = i; bj = j }
             }
             if (bi < 0) break
-            if (count <= target && best < 0.45) break   // enough groups, and none are near-duplicates
-            if (best < 0.02) break                       // nothing left is related — leftovers handled below
+            if (best < 0.3) break   // only merge apps that genuinely belong together
             members[bi].addAll(members[bj])
             for (m in 0 until n) if (alive[m] && m != bi) { sums[bi][m] += sums[bj][m]; sums[m][bi] = sums[bi][m] }
             alive[bj] = false; count--
@@ -157,21 +156,30 @@ object Organizer {
 
         var clusters = (0 until n).filter { alive[it] }.map { members[it].toMutableList() }.toMutableList()
         val misc = mutableListOf<Int>()
-        // tiny clusters (1–2 apps) join their closest real group, or go to "More"
-        while (true) {
-            val small = clusters.filter { it.size < 3 }.minByOrNull { it.size } ?: break
-            if (clusters.size == 1) break
-            val others = clusters.filter { it !== small }
-            val home = others.maxByOrNull { avgIdx(small, it) }!!
-            if (avgIdx(small, home) >= 0.04) home.addAll(small) else misc.addAll(small)
-            clusters.remove(small)
+
+        // a 2-app group survives only if the pair is tight; otherwise both go back to being singles
+        clusters = clusters.flatMap { c ->
+            if (c.size == 2 && S[c[0]][c[1]] < 0.4) listOf(mutableListOf(c[0]), mutableListOf(c[1])) else listOf(c)
+        }.toMutableList()
+        // singles join the group they're closest to, or land in "More"
+        val singles = clusters.filter { it.size == 1 }.map { it[0] }
+        clusters.removeAll { it.size == 1 }
+        for (i in singles) {
+            val home = clusters.maxByOrNull { avgIdx(listOf(i), it) }
+            if (home != null && avgIdx(listOf(i), home) >= 0.1) home.add(i) else misc.add(i)
         }
-        while (clusters.size > 12) {
-            val smallest = clusters.minByOrNull { it.size }!!
-            clusters.remove(smallest)
-            clusters.maxByOrNull { avgIdx(smallest, it) }!!.addAll(smallest)
+        // too many groups for a clean drawer: fuse the most related pair that includes a small group
+        while (clusters.size > maxGroups) {
+            var bi = -1; var bj = -1; var best = -1.0
+            for (i in clusters.indices) for (j in i + 1 until clusters.size) {
+                if (minOf(clusters[i].size, clusters[j].size) > 4) continue
+                val a = avgIdx(clusters[i], clusters[j])
+                if (a > best) { best = a; bi = i; bj = j }
+            }
+            if (bi < 0) break
+            clusters[bi].addAll(clusters[bj]); clusters.removeAt(bj)
         }
-        if (misc.size in 1..1 && clusters.isNotEmpty()) {
+        if (misc.size == 1 && clusters.isNotEmpty()) {
             clusters.maxByOrNull { avgIdx(misc, it) }!!.addAll(misc); misc.clear()
         }
 
@@ -257,7 +265,7 @@ object Organizer {
         members.forEach { p -> feats[p]?.keys?.forEach { cnt[it] = (cnt[it] ?: 0) + 1 } }
         val scored = cnt.mapNotNull { (f, c) ->
             val cov = c / size
-            if (cov < 0.34) return@mapNotNull null
+            if (f.startsWith("p:") || cov < 0.34) return@mapNotNull null
             if (!f.startsWith("t:") && c < 2) return@mapNotNull null
             val g = (df[f] ?: 1).toDouble() / total
             Triple(f, cov, cov * Knowledge.kindWeight(f) * sqrt(cov / maxOf(g, 0.03)))
