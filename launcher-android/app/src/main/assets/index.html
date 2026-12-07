@@ -106,6 +106,7 @@ body[data-tod=dusk]{--tod:#ff8a5a} body[data-tod=day]{--tod:#ffe7a0} body[data-t
   </div>
   <div class="secbar" id="secbar"></div>
   <div class="dateline"><button class="d" id="dateBtn">--</button><span class="x">◆</span><span class="l" id="loc">PUEBLO // SECTOR 07</span></div>
+  <button class="mini" id="mini"><span id="miniW">--°F</span><i>//</i><span id="miniS">ICE --</span></button>
   <div class="deck">
     <div class="dk"><b>CORE</b><span id="dkTemp">--°C</span></div>
     <div class="dk"><b>LINK</b><span id="dkNet">--</span></div>
@@ -343,6 +344,15 @@ body.glyph .ico>div{background:#12090B}
 @keyframes crawl{to{background-position:28px 0}}
 .row .tg{font:9px var(--mono);padding:1px 4px;box-shadow:inset 0 0 0 1px currentColor;white-space:nowrap}
 .row .tg.ok{color:var(--c)} .row .tg.bad{color:var(--r)}
+.mini{display:none;margin-top:8px;font:13px var(--mono);color:var(--ink);text-transform:uppercase;gap:8px;align-items:center;text-shadow:0 1px 4px #000,0 0 8px #000}
+.mini i{font-style:normal;color:var(--y)} #miniS{color:var(--c)}
+body.hud-clean .mini,body.hud-ghost .mini{display:flex}
+body.hud-clean .deck,body.hud-clean .ticker,body.hud-clean .intel,
+body.hud-ghost .deck,body.hud-ghost .ticker,body.hud-ghost .intel,body.hud-ghost .sect,body.hud-ghost #pins,body.hud-ghost .secbar,body.hud-ghost .micro{display:none!important}
+body.hud-clean #home::before{background:linear-gradient(180deg,rgba(6,6,14,.55) 0,rgba(6,6,14,.25) 26%,transparent 40%,transparent 80%,rgba(6,5,10,.4) 100%)!important}
+body.hud-ghost #home::before{background:linear-gradient(180deg,rgba(6,6,14,.45) 0,transparent 22%,transparent 82%,rgba(6,5,10,.35) 100%)!important}
+body.hud-clean #pins{background:rgba(8,8,16,.35)!important}
+body.hud-ghost .rail{opacity:.25}
 </style>
 <div class="ticks"><i></i><i></i><i></i><i></i></div>
 <div class="micro" id="micro"></div>
@@ -362,7 +372,8 @@ const A = window.Android || {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem('deck.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('deck.'+k,JSON.stringify(v))}catch(e){}}};
-const cfg = Object.assign({theme:'street',icons:'glyph',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true,lock:true,tod:'auto'}, LS.get('cfg',{}));
+const cfg = Object.assign({hud:'clean',theme:'street',icons:'glyph',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true,lock:true,tod:'auto'}, LS.get('cfg',{}));
+if(!LS.get('v5',false)){ cfg.hud='clean'; LS.set('v5',true); }
 if(!LS.get('v4',false)){ if(cfg.icons==='tint') cfg.icons='glyph'; LS.set('v4',true); }
 if(!LS.get('v3',false)){ if(cfg.theme==='street'||!cfg.theme) cfg.theme='street'; LS.set('v3',true); }
 const saveCfg = () => LS.set('cfg',cfg);
@@ -401,6 +412,7 @@ function applyCfg(){
   document.documentElement.dataset.theme = cfg.theme==='street'?'':cfg.theme;
   document.body.classList.toggle('tint',cfg.icons==='tint');
   document.body.classList.toggle('glyph',cfg.icons==='glyph');
+  ['full','clean','ghost'].forEach(h=>document.body.classList.toggle('hud-'+h,cfg.hud===h));
   document.body.classList.toggle('mono',cfg.icons==='mono');
   document.body.style.setProperty('--hue',{street:'-45deg',merc:'8deg',corpo:'-38deg',netrun:'140deg',nomad:'-14deg'}[cfg.theme]);
   document.body.style.setProperty('--cols',cfg.cols);
@@ -467,6 +479,7 @@ async function intel(force){
   }catch(e){ if(!cache){$('#wx').textContent='NO SIGNAL // TAP';$('#snowS').textContent='NO SIGNAL // TAP';} }
 }
 function showIntel(d){
+  $('#miniW').textContent=Math.round(d.temp)+'°F · '+WXN(d.code); $('#miniS').textContent='ICE '+(d.snow>=10?Math.round(d.snow):d.snow.toFixed(1))+'in/3D';
   $('#temp').innerHTML=Math.round(d.temp)+'<em>°F</em>';
   $('#wx').textContent=WXN(d.code)+' · '+Math.round(d.wind)+' MPH';
   $('#snow').innerHTML=(d.snow>=10?Math.round(d.snow):d.snow.toFixed(1))+'<em>in·3d</em>';
@@ -614,10 +627,11 @@ function act(id,k){
   closeSheet(); renderHome(); renderDb();
 }
 function seg(name,vals,cur){ return `<div class="cfg"><div class="k">${name}</div><div class="seg">${vals.map(([v,l])=>`<button class="${String(v)===String(cur)?'on':''}" data-cfg="${name}" data-v="${v}">${l}</button>`).join('')}</div></div>`; }
-const CFGMAP={'Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Weather FX':'rain','Time of day':'tod','Lock screen sync':'lock','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
+const CFGMAP={'HUD density':'hud','Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Weather FX':'rain','Time of day':'tod','Lock screen sync':'lock','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
 function sysSheet(){
   openSheet(`<div class="bandh">System config<small>v2.1 · ${apps.length} APPS</small></div>
   <div class="cfg"><div class="k">Runner handle</div><input class="field" id="handleIn" maxlength="18" value="${esc(cfg.handle)}"></div>
+  ${seg('HUD density',[['full','Full'],['clean','Clean'],['ghost','Ghost']],cfg.hud)}
   ${seg('Color scheme',[['street','Street'],['merc','Merc (yellow)'],['corpo','Corpo'],['netrun','Netrun'],['nomad','Nomad']],cfg.theme)}
   ${seg('Icon filter',[['glyph','Glyph'],['tint','Neon'],['mono','Chrome'],['none','Original']],cfg.icons)}
   ${seg('Glitch',[['off','Off'],['low','Low'],['high','Max']],cfg.glitch)}
@@ -684,6 +698,7 @@ document.addEventListener('click',e=>{
   const k=e.target.closest('[data-k]'); if(k){ launch(k.dataset.k,k); return; }
   if(e.target.closest('#clockBtn')) A.open('alarms');
   else if(e.target.closest('#dateBtn')) A.open('calendar');
+  else if(e.target.closest('#mini')){ const p=apps.find(a=>a.pkg==='com.nathan.powdercast'); if(p) launch(key(p)); else intel(true); }
   else if(e.target.closest('#atmosBtn')) intel(true).then(()=>toast('ATMOS RESCANNED'));
   else if(e.target.closest('#snowBtn,#stripBtn')){ const p=apps.find(a=>a.pkg==='com.nathan.powdercast'); if(p) launch(key(p)); else intel(true); }
   else if(e.target.closest('#batPct,#cell')) A.open('battery');
