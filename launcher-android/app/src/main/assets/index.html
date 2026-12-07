@@ -1124,7 +1124,7 @@ city = (()=>{ try { return (()=>{
     if(!cfg.city && (!cfg.rain||PM.weather==='clear'||PM.weather==='fog') && now>flashT) running=false;
   }
   function loop(){ const my=++gen; last=0; const f=now=>{ if(!running||my!==gen) return; requestAnimationFrame(f); frame(now); }; requestAnimationFrame(f); }
-  function run(on){ running=on; if(on) loop(); }
+  function run(on){ if(on&&!bgC){ try{ restyle(); }catch(e){} if(!bgC) return; } running=on; if(on) loop(); }
   addEventListener('resize',()=>{ clearTimeout(build.t); build.t=setTimeout(build,200); });
   document.addEventListener('visibilitychange',()=>run(!document.hidden));
   // paint one full-resolution frame with no HUD dimming, for the lock screen
@@ -1146,7 +1146,7 @@ function boot(){
 }
 
 /* ---------- go ---------- */
-insetsFrom(A.insets());
+try{ if(A.insets) insetsFrom(A.insets()); }catch(e){}
 let went=false; const goOnce=()=>{ if(went) return; went=true; go(); };
 const go=()=>{
   if(WALLMODE){ document.body.classList.add('wallmode'); cfg.boot=false; cfg.glitch='off'; }

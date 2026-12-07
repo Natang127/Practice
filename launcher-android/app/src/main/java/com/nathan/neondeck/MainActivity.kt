@@ -172,6 +172,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface fun battery(): String = battery.toString()
+        @JavascriptInterface fun insets(): String = insets.toString()
         // ---- most-used apps (needs "Usage access" turned on for this app)
         @JavascriptInterface fun usageOk(): Boolean = try {
             val ao = getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
