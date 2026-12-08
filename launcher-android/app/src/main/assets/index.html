@@ -399,6 +399,16 @@ body[data-wx=snow] .ico{box-shadow:inset 0 0 0 1.5px rgba(220,235,255,.8)}
 #dock{background:rgba(8,8,16,.25)!important}
 .tile .l{text-shadow:0 1px 2px #000,0 0 6px #000}
 </style>
+<style id="bare">
+/* BARE: just the icon and its name, no tile, no frame, no panel */
+body.bare .ico,body.bare .ico>div{background:none!important;box-shadow:none!important;clip-path:none!important;filter:none!important;padding:0!important}
+body.bare .ico img,body.bare .ico canvas{filter:drop-shadow(0 0 4px rgba(0,0,0,.9)) drop-shadow(0 0 1px #000)}
+body.bare #pins,body.bare #dock,body.bare #pg1 #pins{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+body.bare .tile{background:none!important;box-shadow:none!important}
+body.bare .tile .n{display:none}
+body.bare .tile:active .ico{transform:scale(.9)}
+body.bare .tile .l{text-shadow:0 1px 2px #000,0 0 8px #000,0 0 3px #000}
+</style>
 <div class="frost"></div>
 <iframe id="snowView" title="Snow forecast" style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9;display:none;background:#06050A"></iframe>
 <div class="ticks"><i></i><i></i><i></i><i></i></div>
@@ -430,7 +440,7 @@ const A = window.Android || {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem('deck.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('deck.'+k,JSON.stringify(v))}catch(e){}}};
-const cfg = Object.assign({layout:'pages',hud:'clean',theme:'street',icons:'glyph',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true,lock:true,tod:'auto'}, LS.get('cfg',{}));
+const cfg = Object.assign({layout:'pages',tiles:'glass',hud:'clean',theme:'street',icons:'glyph',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true,lock:true,tod:'auto'}, LS.get('cfg',{}));
 if(!LS.get('pagesIntro',false)){ cfg.layout='pages'; LS.set('pagesIntro',true); LS.set('cfg',cfg); }
 if(!LS.get('v5',false)){ cfg.hud='clean'; LS.set('v5',true); }
 if(!LS.get('v4',false)){ if(cfg.icons==='tint') cfg.icons='glyph'; LS.set('v4',true); }
@@ -472,6 +482,7 @@ function applyCfg(){
   document.body.classList.toggle('tint',cfg.icons==='tint');
   document.body.classList.toggle('glyph',cfg.icons==='glyph');
   ['full','clean','ghost'].forEach(h=>document.body.classList.toggle('hud-'+h,cfg.hud===h));
+  document.body.classList.toggle('bare',cfg.tiles==='bare');
   try{ setLayout(); }catch(e){ __showErr('layout: '+e.message); }
   document.body.classList.toggle('mono',cfg.icons==='mono');
   document.body.style.setProperty('--hue',{street:'8deg',merc:'-45deg',corpo:'-38deg',netrun:'140deg',nomad:'-14deg'}[cfg.theme]);
@@ -706,11 +717,12 @@ function act(id,k){
   closeSheet(); renderHome(); renderDb();
 }
 function seg(name,vals,cur){ return `<div class="cfg"><div class="k">${name}</div><div class="seg">${vals.map(([v,l])=>`<button class="${String(v)===String(cur)?'on':''}" data-cfg="${name}" data-v="${v}">${l}</button>`).join('')}</div></div>`; }
-const CFGMAP={'Layout':'layout','HUD density':'hud','Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Weather FX':'rain','Time of day':'tod','Lock screen sync':'lock','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
+const CFGMAP={'Layout':'layout','App tiles':'tiles','HUD density':'hud','Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Weather FX':'rain','Time of day':'tod','Lock screen sync':'lock','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
 function sysSheet(){
   openSheet(`<div class="bandh">System config<small>v2.1 · ${apps.length} APPS</small></div>
   <div class="cfg"><div class="k">Runner handle</div><input class="field" id="handleIn" maxlength="18" value="${esc(cfg.handle)}"></div>
   ${seg('Layout',[['pages','Pages'],['deck','Deck']],cfg.layout)}
+  ${seg('App tiles',[['glass','Glass'],['bare','Bare']],cfg.tiles)}
   ${seg('HUD density',[['full','Full'],['clean','Clean'],['ghost','Ghost']],cfg.hud)}
   ${seg('Color scheme',[['street','Street'],['merc','Merc (red)'],['corpo','Corpo'],['netrun','Netrun'],['nomad','Nomad']],cfg.theme)}
   ${seg('Icon filter',[['glyph','Glyph'],['tint','Neon'],['mono','Chrome'],['none','Original']],cfg.icons)}

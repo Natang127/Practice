@@ -24,7 +24,12 @@ class LockActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!LockState.locked(this)) { finish(); return }
-        lock.wake()
+        lock.wake(); lock.hideBars()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (LockState.locked(this)) lock.postDelayed({ if (LockState.locked(this)) show(this) }, 250)
     }
 
     private fun open() {

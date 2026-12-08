@@ -30,18 +30,25 @@ class LockService : Service() {
     }
 
     fun showOverlay() {
-        overlay?.let { it.wake(); return }
+        overlay?.let { it.wake(); it.hideBars(); return }
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) { LockActivity.show(this); return }
         val wm = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
         val v = LockView(this) { hideOverlay() }
+        val WL = android.view.WindowManager.LayoutParams::class.java
+        // cover the whole physical screen, including where the status and nav bars sit
+        val full = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.let { intArrayOf(it.width(), it.height()) }
+            else android.util.DisplayMetrics().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(it) }.let { intArrayOf(it.widthPixels, it.heightPixels) }
         val lp = android.view.WindowManager.LayoutParams(
-            android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT,
+            full[0], full[1],
             android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                or android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                or android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN,
             android.graphics.PixelFormat.OPAQUE)
-        if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        try { wm.addView(v, lp); overlay = v } catch (e: Exception) {
+        lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START; lp.x = 0; lp.y = 0
+        if (Build.VERSION.SDK_INT >= 30) lp.fitInsetsTypes = 0
+        if (Build.VERSION.SDK_INT >= 30) lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        else if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        try { wm.addView(v, lp); overlay = v; v.hideBars() } catch (e: Exception) {
             getSharedPreferences("lock", MODE_PRIVATE).edit().putString("lastError", e.toString()).apply()
             LockActivity.show(this)
         }
@@ -68,6 +75,7 @@ class LockService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "preview") { LockState.setLocked(this, true); ui.post { showOverlay() } }
+        if (intent?.action == "boot" && LockState.enabled(this) && LockState.hasPin(this)) { LockState.setLocked(this, true); ui.post { showOverlay() } }
         return START_STICKY
     }
     override fun onDestroy() { try { unregisterReceiver(screen) } catch (_: Exception) {}; ui.post { hideOverlay() }; super.onDestroy() }
@@ -86,6 +94,10 @@ class LockService : Service() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (LockState.enabled(c)) { LockState.setLocked(c, true); LockService.sync(c) }
+        if (LockState.enabled(c) && LockState.hasPin(c)) {
+            LockState.setLocked(c, true)
+            val s = Intent(c, LockService::class.java).setAction("boot")
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s) else c.startService(s)
+        }
     }
 }

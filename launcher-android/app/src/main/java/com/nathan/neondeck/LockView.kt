@@ -90,7 +90,22 @@ class LockView(c: Context, private val onOpen: () -> Unit) : FrameLayout(c) {
         wake()
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); post(ticker) }
+    /** Hide status + nav bars so the lock owns the whole screen (a swipe only peeks them briefly). */
+    fun hideBars() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) windowInsetsController?.let {
+                it.hide(android.view.WindowInsets.Type.systemBars())
+                it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else @Suppress("DEPRECATION") { systemUiVisibility = SYSTEM_UI_FLAG_IMMERSIVE_STICKY or SYSTEM_UI_FLAG_FULLSCREEN or
+                SYSTEM_UI_FLAG_HIDE_NAVIGATION or SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or SYSTEM_UI_FLAG_LAYOUT_STABLE }
+        } catch (_: Exception) {}
+    }
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) hideBars() }
+    // back does nothing while locked
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean =
+        if (e.keyCode == android.view.KeyEvent.KEYCODE_BACK) true else super.dispatchKeyEvent(e)
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); post(ticker); hideBars() }
     override fun onDetachedFromWindow() { removeCallbacks(ticker); super.onDetachedFromWindow() }
 
     /** Fresh codes every time the screen wakes. */
