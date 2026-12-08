@@ -273,6 +273,7 @@ body.mono .ico img{filter:grayscale(1) contrast(1.5) brightness(1.2)}
 #toast.on{transform:none;opacity:1}
 </style>
 <style id="v3">
+
 /* ---------- PAGES layout: Android-style swipe pages, cyberpunk skin ---------- */
 #pager,.pgdots{display:none}
 body.lay-pages #home > :not(.status):not(#pager):not(.pgdots):not(#dock):not(.dockfoot){display:none!important}
@@ -387,6 +388,16 @@ body[data-wx=snow] .ico{background:rgba(220,235,255,.7)!important}
 #pins{background:rgba(8,8,16,.34)!important;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 body.hud-ghost #pins{display:grid!important;background:rgba(8,8,16,.32)!important}
 body.hud-ghost .sect{display:none!important}
+</style>
+<style id="v4">
+/* more see-through app tiles (city shows through), labels stay readable */
+.ico,body.glyph .ico,body[data-wx=snow] .ico{background:transparent!important;padding:0!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--y) 75%,transparent)}
+.ico>div,body.glyph .ico>div{background:linear-gradient(135deg,rgba(10,8,16,.42),rgba(10,8,16,.18))!important;box-shadow:inset 3px 0 0 var(--y)!important}
+body[data-wx=snow] .ico{box-shadow:inset 0 0 0 1.5px rgba(220,235,255,.8)}
+.tile:active .ico>div{background:color-mix(in srgb,var(--c) 30%,transparent)!important}
+#pins,body.hud-clean #pins,body.lay-pages #pg1 #pins{background:rgba(8,8,16,.12)!important}
+#dock{background:rgba(8,8,16,.25)!important}
+.tile .l{text-shadow:0 1px 2px #000,0 0 6px #000}
 </style>
 <div class="frost"></div>
 <iframe id="snowView" title="Snow forecast" style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9;display:none;background:#06050A"></iframe>
