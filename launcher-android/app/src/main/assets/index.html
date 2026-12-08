@@ -183,6 +183,8 @@ body.mono .ico img{filter:grayscale(1) contrast(1.5) brightness(1.2)}
 .tile .l.dl{font-size:10px;padding:0 3px;margin-top:-1px}
 .dockfoot{display:flex;justify-content:space-between;font:9px var(--mono);color:var(--dim);margin-top:4px;padding:0 4px;letter-spacing:.2em}
 </style>
+<div id="pager"><div class="pg" id="pg1"></div></div>
+  <div class="pgdots" id="pgdots"></div>
   <div class="sect">QUICKHACKS <span class="n" id="pinCount"></span></div>
   <div id="pins"></div>
   <div style="flex:1"></div>
@@ -271,6 +273,26 @@ body.mono .ico img{filter:grayscale(1) contrast(1.5) brightness(1.2)}
 #toast.on{transform:none;opacity:1}
 </style>
 <style id="v3">
+/* ---------- PAGES layout: Android-style swipe pages, cyberpunk skin ---------- */
+#pager,.pgdots{display:none}
+body.lay-pages #home > :not(.status):not(#pager):not(.pgdots):not(#dock):not(.dockfoot){display:none!important}
+body.lay-pages #pager{display:flex;flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -14px;overscroll-behavior-x:contain}
+#pager::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;padding:6px 14px 0;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.pg .pgh{font:700 11px var(--disp);letter-spacing:.2em;color:var(--y);display:flex;align-items:center;gap:8px;margin:6px 0 8px}
+.pg .pgh::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--y),transparent);opacity:.6}
+.pg .pgh i{font:10px var(--mono);color:var(--dim);font-style:normal;letter-spacing:.1em}
+.pg .grid{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:10px 8px;align-content:start}
+.pg .grid .tile{background:none}
+body.lay-pages #pg1 .clockrow{margin-top:4px}
+body.lay-pages #pg1 .intel{margin:8px 0 2px}
+body.lay-pages #pg1 #pins{max-height:none;flex:0 0 auto;overflow:visible;background:rgba(8,8,16,.30)!important}
+body.lay-pages #pg1 .sect{display:flex!important;margin-top:8px}
+body.lay-pages .pgdots{display:flex;justify-content:center;align-items:center;gap:6px;padding:8px 0 6px;font:10px var(--mono);color:var(--dim);letter-spacing:.14em}
+.pgdots b{display:block;width:14px;height:4px;background:rgba(232,226,204,.28);transform:skewX(-30deg);transition:all .2s}
+.pgdots b.on{width:30px;background:var(--y);box-shadow:0 0 8px var(--y)}
+.pgdots span{margin-left:8px}
+
 /* thin 1px outline frames with notched corners instead of solid blocks */
 .tag{font-family:Orbitron,Rajdhani,sans-serif;background:transparent;color:var(--y);box-shadow:inset 0 0 0 1px var(--y);clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)}
 .status .who{color:var(--c)}
@@ -397,7 +419,8 @@ const A = window.Android || {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem('deck.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('deck.'+k,JSON.stringify(v))}catch(e){}}};
-const cfg = Object.assign({hud:'clean',theme:'street',icons:'glyph',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true,lock:true,tod:'auto'}, LS.get('cfg',{}));
+const cfg = Object.assign({layout:'pages',hud:'clean',theme:'street',icons:'glyph',rain:true,city:true,glitch:'low',boot:true,cols:4,handle:'NATHAN',scan:true,lock:true,tod:'auto'}, LS.get('cfg',{}));
+if(!LS.get('pagesIntro',false)){ cfg.layout='pages'; LS.set('pagesIntro',true); LS.set('cfg',cfg); }
 if(!LS.get('v5',false)){ cfg.hud='clean'; LS.set('v5',true); }
 if(!LS.get('v4',false)){ if(cfg.icons==='tint') cfg.icons='glyph'; LS.set('v4',true); }
 if(!LS.get('v3',false)){ if(cfg.theme==='street'||!cfg.theme) cfg.theme='street'; LS.set('v3',true); }
@@ -438,6 +461,7 @@ function applyCfg(){
   document.body.classList.toggle('tint',cfg.icons==='tint');
   document.body.classList.toggle('glyph',cfg.icons==='glyph');
   ['full','clean','ghost'].forEach(h=>document.body.classList.toggle('hud-'+h,cfg.hud===h));
+  try{ setLayout(); }catch(e){ __showErr('layout: '+e.message); }
   document.body.classList.toggle('mono',cfg.icons==='mono');
   document.body.style.setProperty('--hue',{street:'8deg',merc:'-45deg',corpo:'-38deg',netrun:'140deg',nomad:'-14deg'}[cfg.theme]);
   document.body.style.setProperty('--cols',cfg.cols);
@@ -589,6 +613,7 @@ function renderHome(){
   if(!LS.get('pinsManual',false) && A.usageOk && !A.usageOk())
     ph += '<button class="tile" data-usage="1" style="grid-column:1/-1;min-height:40px;font:12px var(--mono);color:var(--y);letter-spacing:.12em">▸ LINK USAGE DATA // AUTO-SLOT MOST USED</button>';
   $('#pins').innerHTML = ph;
+  try{ renderPages(); }catch(e){ __showErr('pages: '+e.message); }
   $('#pinCount').textContent='['+String(p.length).padStart(2,'0')+'/'+String(cfg.cols*3).padStart(2,'0')+']';
   const d=dock.map(byKey).filter(Boolean);
   $('#dock').innerHTML = d.length? d.map(a=>{ try{ return `<button class="tile" data-k="${esc(key(a))}" data-w="dock">${icoHtml(a)}<span class="l dl">${esc(a.label)}</span></button>`; }catch(e){ return ''; } }).join('') : '<div class="k" style="padding:14px">HOLD AN APP → ADD TO DOCK</div>';
@@ -670,10 +695,11 @@ function act(id,k){
   closeSheet(); renderHome(); renderDb();
 }
 function seg(name,vals,cur){ return `<div class="cfg"><div class="k">${name}</div><div class="seg">${vals.map(([v,l])=>`<button class="${String(v)===String(cur)?'on':''}" data-cfg="${name}" data-v="${v}">${l}</button>`).join('')}</div></div>`; }
-const CFGMAP={'HUD density':'hud','Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Weather FX':'rain','Time of day':'tod','Lock screen sync':'lock','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
+const CFGMAP={'Layout':'layout','HUD density':'hud','Color scheme':'theme','Icon filter':'icons','Glitch':'glitch','City':'city','Weather FX':'rain','Time of day':'tod','Lock screen sync':'lock','Scanlines':'scan','Boot sequence':'boot','Grid':'cols'};
 function sysSheet(){
   openSheet(`<div class="bandh">System config<small>v2.1 · ${apps.length} APPS</small></div>
   <div class="cfg"><div class="k">Runner handle</div><input class="field" id="handleIn" maxlength="18" value="${esc(cfg.handle)}"></div>
+  ${seg('Layout',[['pages','Pages'],['deck','Deck']],cfg.layout)}
   ${seg('HUD density',[['full','Full'],['clean','Clean'],['ghost','Ghost']],cfg.hud)}
   ${seg('Color scheme',[['street','Street'],['merc','Merc (red)'],['corpo','Corpo'],['netrun','Netrun'],['nomad','Nomad']],cfg.theme)}
   ${seg('Icon filter',[['glyph','Glyph'],['tint','Neon'],['mono','Chrome'],['none','Original']],cfg.icons)}
@@ -703,6 +729,41 @@ function sysSheet(){
   $('#handleIn').addEventListener('input',e=>{cfg.handle=e.target.value.toUpperCase().slice(0,18);saveCfg();applyCfg();});
 }
 window.__sys=sysSheet; window.__mood=(t,w)=>{window.__fm={time:t,weather:w}; lastMood=''; moodCheck(false);}; window.__theme=t=>{closeSheet();cfg.theme=t;applyCfg();};
+
+/* ---------- PAGES layout ---------- */
+const MOVE=['.clockrow','#secbar','.dateline','.intel','.sect','#pins'];
+const homeSpots={};
+function setLayout(){
+  const on=cfg.layout==='pages', pg1=$('#pg1'), home=$('#home');
+  document.body.classList.toggle('lay-pages',on);
+  MOVE.forEach(s=>{ const el=$(s); if(!el) return;
+    if(!homeSpots[s]){ const m=document.createComment(s); el.parentNode.insertBefore(m,el); homeSpots[s]=m; }
+    if(on){ if(el.parentNode!==pg1) pg1.appendChild(el); }
+    else { const m=homeSpots[s]; if(el.parentNode!==m.parentNode||el.previousSibling!==m) m.parentNode.insertBefore(el,m.nextSibling); }
+  });
+  if(on) renderPages();
+}
+function renderPages(){
+  if(cfg.layout!=='pages') return;
+  const pager=$('#pager'); if(!pager) return;
+  pager.querySelectorAll('.pg:not(#pg1)').forEach(x=>x.remove());
+  const list=apps.filter(a=>!hidden.includes(key(a)));
+  const per=cfg.cols*5, pages=Math.max(1,Math.ceil(list.length/per));
+  for(let p=0;p<pages;p++){
+    const chunk=list.slice(p*per,(p+1)*per); if(!chunk.length) break;
+    const from=chunk[0].label[0].toUpperCase(), to=chunk[chunk.length-1].label[0].toUpperCase();
+    const d=document.createElement('div'); d.className='pg';
+    d.innerHTML=`<div class="pgh">SECTOR ${String(p+2).padStart(2,'0')} <i>${from===to?from:from+'–'+to}</i></div><div class="grid">`+
+      chunk.map(a=>{ try{ return `<button class="tile" data-k="${esc(key(a))}" data-w="db">${icoHtml(a)}<span class="l">${esc(a.label)}</span></button>`; }catch(e){ return ''; } }).join('')+'</div>';
+    pager.appendChild(d);
+  }
+  pageDots();
+}
+function pageDots(){
+  const pager=$('#pager'), n=pager.querySelectorAll('.pg').length, i=Math.round(pager.scrollLeft/Math.max(1,pager.clientWidth));
+  $('#pgdots').innerHTML=Array.from({length:n},(_,k)=>`<b class="${k===i?'on':''}"></b>`).join('')+`<span>${String(i+1).padStart(2,'0')}/${String(n).padStart(2,'0')}</span>`;
+}
+$('#pager').addEventListener('scroll',()=>{ clearTimeout(window.__pd); window.__pd=setTimeout(pageDots,60); },{passive:true});
 
 /* ---------- touch: taps, long-press, swipes ---------- */
 let t0=null, lp=null, lpFired=false;
